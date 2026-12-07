@@ -484,10 +484,25 @@ return (
                     <td className="px-2.5 py-2 text-xs text-gray-500">{user.trees_city || '—'}</td>
                     <td className="px-2.5 py-2 text-xs text-gray-500">{new Date(user.created_at).toLocaleDateString()}</td>
                     <td className="px-2.5 py-2 text-xs text-gray-500" title={user.last_seen_at ? new Date(user.last_seen_at).toLocaleString() : ''}>{formatRelativeTime(user.last_seen_at, isRtl)}</td>
-                    <td className="px-2.5 py-2 text-xs text-gray-500 whitespace-nowrap">
+                    <td className="px-2.5 py-2 text-xs whitespace-nowrap">
                       {(() => {
                         const u = aiUsage?.byUser.get(user.id)
-                        return u ? <span title={`${u.calls} calls · ${u.withImage} with image`}>{u.calls} · {fmtIls(u.costUsd)}</span> : '—'
+                        if (!u) return <span className="text-gray-300">—</span>
+                        // Colour by share of this month's total AI cost
+                        const total = aiUsage?.thisMonth.costUsd ?? 0
+                        const share = total > 0 ? u.costUsd / total : 0
+                        const cls = share >= 0.2 ? 'bg-red-100 text-red-700'
+                          : share >= 0.05 ? 'bg-amber-100 text-amber-700'
+                          : 'bg-gray-100 text-gray-600'
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1 font-semibold px-1.5 py-0.5 rounded ${cls}`}
+                            title={`${u.calls} calls · ${u.withImage} with image · ${(share * 100).toFixed(0)}% of this month`}
+                          >
+                            🤖 {fmtIls(u.costUsd)}
+                            <span className="font-normal opacity-70">({u.calls})</span>
+                          </span>
+                        )
                       })()}
                     </td>
                     <td className="px-2.5 py-2">
