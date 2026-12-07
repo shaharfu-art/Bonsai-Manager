@@ -9,6 +9,8 @@ import { useOnlineUsers } from '../hooks/useOnlineUsers'
 import { useSpecies } from '../hooks/useSpecies'
 import { supabase } from '../lib/supabase-client'
 import { calculateLevel } from '../lib/user-level'
+import { useAiUsage, fmtIls } from '../hooks/useAiUsage'
+import AiUsageCard from '../components/AiUsageCard'
 
 // Parse user agent string to show OS icon
 function parseUserAgent(ua: string | null): string | null {
@@ -66,7 +68,7 @@ const [editSpeciesLatin, setEditSpeciesLatin] = useState('')
 const [speciesFilter, setSpeciesFilter] = useState('')
   const [speciesList, setSpeciesList] = useState<typeof species>([])
   const [userSearch, setUserSearch] = useState('')
-  const [sortKey, setSortKey] = useState<'name' | 'email' | 'role' | 'plan' | 'trees' | 'friends' | 'city' | 'joined' | 'lastSeen'>('joined')
+  const [sortKey, setSortKey] = useState<'name' | 'email' | 'role' | 'plan' | 'trees' | 'friends' | 'city' | 'joined' | 'lastSeen' | 'ai'>('joined')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [viewPhotosUser, setViewPhotosUser] = useState<string | null>(null)
   const [userPhotos, setUserPhotos] = useState<Array<{ id: string; url: string }>>([])
@@ -74,6 +76,8 @@ const [speciesFilter, setSpeciesFilter] = useState('')
   const [viewTreesUser, setViewTreesUser] = useState<string | null>(null)
   const [userTrees, setUserTrees] = useState<Array<{ id: string; custom_name: string; species_free_text: string | null; style: string | null; age_years: number | null; location: string | null; created_at: string; cover_url: string | null }>>([])
   const [loadingTrees, setLoadingTrees] = useState(false)
+  // AI usage meter (this month, per user + totals)
+  const aiUsage = useAiUsage(isAdmin)
   // Pending account deletion requests: user_id -> requested at
   const [deletionRequests, setDeletionRequests] = useState<Map<string, string>>(new Map())
 
@@ -119,6 +123,7 @@ const filteredAdminSpecies = speciesList.filter(s => {
         case 'city': return (u.trees_city ?? '').toLowerCase()
         case 'joined': return new Date(u.created_at || 0).getTime()
         case 'lastSeen': return u.last_seen_at ? new Date(u.last_seen_at).getTime() : 0
+        case 'ai': return aiUsage?.byUser.get(u.id)?.costUsd ?? 0
         default: return 0
       }
     }
@@ -314,6 +319,9 @@ return (
           </div>
         )}
 
+        {/* AI usage meter */}
+        <AiUsageCard summary={aiUsage} isRtl={isRtl} />
+
         {/* Top species */}
         {stats && stats.topSpecies.length > 0 && (
           <div className="bg-white rounded-xl shadow p-4">
@@ -419,6 +427,7 @@ return (
                   <SortHeader label="City" col="city" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                   <SortHeader label={t('admin.joined')} col="joined" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                   <SortHeader label={t('admin.lastSeen')} col="lastSeen" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                  <SortHeader label={isRtl ? 'AI החודש' : 'AI (month)'} col="ai" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                   <th className="text-left px-2.5 py-2 text-xs text-gray-500">{t('admin.status')}</th>
                   <th className="text-left px-4 py-2 text-xs text-gray-500">{t('admin.actions')}</th>
                 </tr>
@@ -471,6 +480,12 @@ return (
                     <td className="px-2.5 py-2 text-xs text-gray-500">{user.trees_city || '—'}</td>
                     <td className="px-2.5 py-2 text-xs text-gray-500">{new Date(user.created_at).toLocaleDateString()}</td>
                     <td className="px-2.5 py-2 text-xs text-gray-500" title={user.last_seen_at ? new Date(user.last_seen_at).toLocaleString() : ''}>{formatRelativeTime(user.last_seen_at, isRtl)}</td>
+                    <td className="px-2.5 py-2 text-xs text-gray-500 whitespace-nowrap">
+                      {(() => {
+                        const u = aiUsage?.byUser.get(user.id)
+                        return u ? <span title={`${u.calls} calls · ${u.withImage} with image`}>{u.calls} · {fmtIls(u.costUsd)}</span> : '—'
+                      })()}
+                    </td>
                     <td className="px-2.5 py-2">
                       <div className="flex items-center gap-1.5">
                         <span className={`inline-block w-2 h-2 rounded-full ${isOnline ? 'bg-green-500' : 'bg-gray-300'}`} title={isOnline ? 'Online' : 'Offline'} />
@@ -734,7 +749,7 @@ const StatCard: React.FC<{ label: string; value: number; color: string }> = ({ l
 )
 
 // Sortable table header
-type SortCol = 'name' | 'email' | 'role' | 'plan' | 'trees' | 'friends' | 'city' | 'joined' | 'lastSeen'
+type SortCol = 'name' | 'email' | 'role' | 'plan' | 'trees' | 'friends' | 'city' | 'joined' | 'lastSeen' | 'ai'
 const SortHeader: React.FC<{
   label: string
   col: SortCol

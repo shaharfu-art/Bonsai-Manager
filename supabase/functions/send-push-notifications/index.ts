@@ -31,6 +31,9 @@ serve(async (req) => {
   // Retention: this runs on a schedule, so drop push logs older than 2 months here
   const { error: cleanupErr } = await supabase.rpc('cleanup_push_logs')
   if (cleanupErr) console.warn('cleanup_push_logs failed:', cleanupErr.message)
+  // AI usage meter: keep 6 months
+  const { error: aiCleanupErr } = await supabase.rpc('cleanup_ai_usage')
+  if (aiCleanupErr) console.warn('cleanup_ai_usage failed:', aiCleanupErr.message)
 
   try {
     // 1. Get all alert configs

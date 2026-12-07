@@ -5,6 +5,7 @@ import { normalizeLang } from '../_shared/lang.ts'
 import { localHour, safeTz } from '../_shared/time.ts'
 import { getSeasonInfo } from '../_shared/season.ts'
 import { isPrefEnabled } from '../_shared/prefs.ts'
+import { logAiUsage } from '../_shared/ai-usage.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -174,6 +175,7 @@ If nothing urgent — respond with exactly: NONE`
         const { GoogleGenAI } = await import('npm:@google/genai')
         const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY })
         const response = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: prompt })
+        await logAiUsage(supabase, { userId: user.id, kind: 'care_insight', model: 'gemini-2.5-flash', usage: response.usageMetadata })
         const text = response.text?.trim() ?? ''
         if (text && text !== 'NONE' && !text.startsWith('NONE')) {
           insight = text.slice(0, 180)

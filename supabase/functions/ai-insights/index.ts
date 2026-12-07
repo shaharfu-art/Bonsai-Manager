@@ -5,6 +5,7 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { GoogleGenAI } from 'npm:@google/genai'
 import { getSeasonInfo } from '../_shared/season.ts'
+import { logAiUsage } from '../_shared/ai-usage.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -144,6 +145,8 @@ Keep it concise (max 300 words), practical, with emoji.`
       model: 'gemini-2.5-flash',
       contents,
     })
+
+    await logAiUsage(supabase, { userId: user.id, kind: 'mentor', model: 'gemini-2.5-flash', hasImage: !!(image && question), usage: response.usageMetadata })
 
     const aiText = response.text ?? 'No response'
 

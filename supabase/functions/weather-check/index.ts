@@ -4,6 +4,7 @@ import { logPush } from '../_shared/push-log.ts'
 import { normalizeLang, type Lang } from '../_shared/lang.ts'
 import { isQuietHours, safeTz } from '../_shared/time.ts'
 import { isPrefEnabled, weatherPrefKey } from '../_shared/prefs.ts'
+import { logAiUsage } from '../_shared/ai-usage.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -201,6 +202,7 @@ serve(async (req) => {
         const today = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'he-IL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: safeTz(user.timezone) })
         const prompt = `You are a bonsai expert. Today is ${today}. Weather alerts for the next 3 days: ${alertSummary}. Trees: ${treeNames || 'bonsai trees'}. Recent care activities: ${recentActivity || 'none in last 3 days'}. Write a SHORT push notification (max 120 chars) in ${lang === 'en' ? 'English' : 'Hebrew'} with actionable advice. Mention the correct days (tomorrow, day after, etc.) - NOT "today" unless the alert is actually for today. Include emoji.`
         const response = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: prompt })
+        await logAiUsage(supabase, { userId: user.id, kind: 'weather', model: 'gemini-2.5-flash', usage: response.usageMetadata })
         if (response.text) recommendation = response.text.slice(0, 180)
       } catch { /* use fallback */ }
 
