@@ -52,7 +52,7 @@ The YUTAKA app ("the app", "the service") is operated by **Shahar Funis** ("we",
 | Google Play / Morning | Plan payments | Transaction details. The payment itself is handled by them |
 | Brevo | Sending email updates | Email address and name |
 
-Information sent to Google Gemini is processed by Google under the Gemini API terms and may be used by Google to improve its services. Do not include sensitive personal information in questions or photos you send to the mentor.
+Information sent to Google Gemini is processed by Google on our behalf under the paid Gemini API terms. Under these terms Google does not use it to improve its products. We recommend not including sensitive personal information in questions or photos you send to the mentor.
 
 Beyond this, information is disclosed only where required by law, for example under a court order.
 
