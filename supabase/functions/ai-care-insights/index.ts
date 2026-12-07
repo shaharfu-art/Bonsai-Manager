@@ -2,7 +2,8 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { normalizeLang } from '../_shared/lang.ts'
-import { isQuietHours, safeTz, localDateStr } from '../_shared/time.ts'
+import { isQuietHours, safeTz } from '../_shared/time.ts'
+import { getSeasonInfo } from '../_shared/season.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -44,7 +45,7 @@ serve(async (req) => {
     // Get users with push subscriptions and trees
     const { data: users } = await supabase
       .from('user_profiles')
-      .select('id, trees_city, last_care_insight_at, language, timezone')
+      .select('id, trees_city, trees_lat, last_care_insight_at, language, timezone')
       .not('trees_lat', 'is', null)
 
     if (!users || users.length === 0) {
@@ -56,8 +57,6 @@ serve(async (req) => {
     for (const user of users) {
       if (isQuietHours(user.timezone)) continue
       const tz = safeTz(user.timezone)
-      // Month in the user's local zone (used for the season)
-      const localMonth = Number(localDateStr(tz).split('-')[1]) - 1
 
       // Throttle: max 1 care insight per week per user
       if (user.last_care_insight_at) {
@@ -131,19 +130,21 @@ serve(async (req) => {
       // Ask Gemini for insight, in the user's language
       const lang = normalizeLang(user.language)
       const todayFormatted = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz })
-      const season = getSeasonInIsrael(localMonth)
+      const seasonInfo = getSeasonInfo(user.trees_lat, tz)
 
-      const prompt = `You are an expert bonsai advisor in Israel. Today is ${todayFormatted}. Season: ${season}. Location: ${user.trees_city || 'Israel'}.
+      const prompt = `You are an expert bonsai advisor. Today is ${todayFormatted}. Season: ${seasonInfo.promptText}. Location: ${user.trees_city || 'unknown'}.
 
 Here is the care history for this grower's trees (excluding watering):
 ${JSON.stringify(treeSummaries, null, 2)}
 
 Based on the tree species, current season, and care history:
 - Is there any tree that NEEDS attention right now (fertilizing, pruning, repotting, wiring) that hasn't been done in too long?
-- Consider that in winter (Dec-Feb) most trees are dormant — less pruning/fertilizing needed.
-- In spring (Mar-May) it's growth season — pruning and fertilizing are important.
-- In summer (Jun-Aug) — fertilizing continues but heavy pruning should wait.
-- In autumn (Sep-Nov) — prepare for winter, possible repotting for some species.
+- Use the season given above (it already accounts for the hemisphere — do not infer it from the month):
+  - Winter: most trees are dormant — less pruning/fertilizing needed.
+  - Spring: growth season — pruning and fertilizing are important.
+  - Summer: fertilizing continues but heavy pruning should wait.
+  - Autumn: prepare for winter, possible repotting for some species.
+  - Tropical climate: ignore the four seasons; reason from wet/dry season and the species.
 - Also check lastPhoto — if a tree hasn't been photographed in 90+ days, suggest documenting progress.
 
 If there is an important insight, write a SHORT push notification in ${lang === 'en' ? 'English' : 'Hebrew'} (max 140 chars) with actionable advice. Mention the specific tree name and what to do. You can combine care advice with a photo reminder if relevant.
@@ -197,10 +198,3 @@ If nothing urgent — respond with exactly: NONE`
     return new Response(JSON.stringify({ error: (err as Error).message }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
   }
 })
-
-function getSeasonInIsrael(month: number): string {
-  if (month >= 2 && month <= 4) return 'Spring (עונת צמיחה)'
-  if (month >= 5 && month <= 7) return 'Summer (קיץ חם)'
-  if (month >= 8 && month <= 10) return 'Autumn (סתיו)'
-  return 'Winter (חורף, שינה)'
-}

@@ -4,6 +4,7 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { GoogleGenAI } from 'npm:@google/genai'
+import { getSeasonInfo } from '../_shared/season.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -76,9 +77,10 @@ serve(async (req) => {
 ${forecastLines}`
     })() : 'Weather data unavailable'
 
-    // Build prompt
-    const month = new Date().getMonth() + 1
-    const season = month >= 3 && month <= 5 ? 'spring' : month >= 6 && month <= 8 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'winter'
+    // Build prompt — season by the user's local month and hemisphere (trees' latitude)
+    const { data: profile } = await supabase.from('user_profiles').select('trees_lat, timezone').eq('id', user.id).single()
+    const seasonInfo = getSeasonInfo(profile?.trees_lat, profile?.timezone)
+    const season = seasonInfo.promptText
     const fallbackLang = language === 'he' ? 'Hebrew' : 'English'
 
     const prompt = question
@@ -145,7 +147,7 @@ Keep it concise (max 300 words), practical, with emoji.`
 
     const aiText = response.text ?? 'No response'
 
-    return new Response(JSON.stringify({ insights: aiText, season }), {
+    return new Response(JSON.stringify({ insights: aiText, season: seasonInfo.season }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (err) {
