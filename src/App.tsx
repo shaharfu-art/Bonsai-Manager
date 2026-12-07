@@ -15,6 +15,7 @@ import NotificationsPage from './pages/NotificationsPage'
 import UserProfilePage from './pages/UserProfilePage'
 import PricingPage from './pages/PricingPage'
 import PrivacyPage from './pages/PrivacyPage'
+import DeleteAccountPage from './pages/DeleteAccountPage'
 import TermsPage from './pages/TermsPage'
 import InvitePage from './pages/InvitePage'
 import InstallPage from './pages/InstallPage'
@@ -211,6 +212,7 @@ function App() {
           />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/invite/:userId" element={<InvitePage />} />
           <Route path="/install" element={<InstallPage />} />

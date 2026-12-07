@@ -74,6 +74,14 @@ const [speciesFilter, setSpeciesFilter] = useState('')
   const [viewTreesUser, setViewTreesUser] = useState<string | null>(null)
   const [userTrees, setUserTrees] = useState<Array<{ id: string; custom_name: string; species_free_text: string | null; style: string | null; age_years: number | null; location: string | null; created_at: string; cover_url: string | null }>>([])
   const [loadingTrees, setLoadingTrees] = useState(false)
+  // Pending account deletion requests: user_id -> requested at
+  const [deletionRequests, setDeletionRequests] = useState<Map<string, string>>(new Map())
+
+  React.useEffect(() => {
+    if (!isAdmin) return
+    supabase.from('deletion_requests').select('user_id, created_at').eq('status', 'pending')
+      .then(({ data }) => setDeletionRequests(new Map((data ?? []).map(r => [r.user_id as string, r.created_at as string]))))
+  }, [isAdmin])
 
   // Sync species from hook
   React.useEffect(() => {
@@ -431,6 +439,14 @@ return (
                           )}
                         </div>
                         {user.display_name || user.full_name || '—'}
+                        {deletionRequests.has(user.id) && (
+                          <span
+                            className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700"
+                            title={`Deletion requested ${new Date(deletionRequests.get(user.id)!).toLocaleDateString()}`}
+                          >
+                            🗑️ {isRtl ? 'ביקש מחיקה' : 'deletion requested'}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-2.5 py-2 text-xs text-gray-600 truncate max-w-[130px]">{user.email || '—'}</td>

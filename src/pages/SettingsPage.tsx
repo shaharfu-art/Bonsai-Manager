@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase-client'
 import { subscribeToPush, unsubscribeFromPush } from '../lib/push-notifications'
 import { usePlan, PLAN_LIMITS } from '../hooks/usePlan'
 import NotificationPreferences from '../components/NotificationPreferences'
+import DeleteAccountRequest from '../components/DeleteAccountRequest'
 
 const SettingsPage: React.FC = () => {
   const { t, i18n } = useTranslation()
@@ -114,6 +115,9 @@ return (
 
         {/* Admin: Weather Test */}
         <WeatherTestButton isRtl={isRtl} />
+
+        {/* Account deletion request: intentionally small and unobtrusive */}
+        <DeleteAccountRequest isRtl={isRtl} />
       </div>
     </Layout>
   )

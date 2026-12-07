@@ -79,7 +79,13 @@ Beyond this, information is disclosed only where required by law, for example un
 
 ## 8. Account Deletion
 
-To delete your account and all your data, send a request from your account's email address to **shaharfu@gmail.com**, or via WhatsApp: **+972-50-7388838**. We will handle the request within 30 days and confirm the deletion.
+To delete your account and all your data, use any of the following:
+
+- In the app: **Settings → Request account deletion** (at the bottom of the page).
+- On the web: **yutakabonsai.com/delete-account**
+- By email from your account's email address to **shaharfu@gmail.com**, or via WhatsApp: **+972-50-7388838**.
+
+We will handle the request within 30 days and confirm the deletion. A paid plan on Google Play must be cancelled separately in Google Play.
 
 ## 9. Local Storage on Your Device
 
