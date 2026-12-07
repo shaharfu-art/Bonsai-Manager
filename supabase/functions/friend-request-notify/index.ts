@@ -3,6 +3,7 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
+import { logPush } from '../_shared/push-log.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -97,6 +98,7 @@ serve(async (req) => {
           payload
         )
 
+        await logPush(supabase, { userId: to_user_id, subscriptionId: sub.id, type: 'friend_request', payload, statusCode: result.statusCode })
         if (result.statusCode >= 200 && result.statusCode < 300) {
           sentCount++
         } else if (result.statusCode === 410) {
@@ -105,6 +107,7 @@ serve(async (req) => {
         }
       } catch (err) {
         console.warn('Push send error:', err)
+        await logPush(supabase, { userId: to_user_id, subscriptionId: sub.id, type: 'friend_request', payload, error: err })
         // If it's a 410, delete the subscription
         if ((err as any)?.statusCode === 410) {
           await supabase.from('push_subscriptions').delete().eq('id', sub.id)

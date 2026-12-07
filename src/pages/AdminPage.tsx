@@ -471,6 +471,13 @@ return (
                           🌳
                         </button>
                         <button
+                          onClick={() => navigate(`/admin/push-logs/${user.id}`)}
+                          className="text-[10px] text-amber-600 border border-amber-200 px-2 py-0.5 rounded hover:bg-amber-50"
+                          title="Push messages"
+                        >
+                          📨
+                        </button>
+                        <button
                           onClick={() => handleViewPhotos(user.id)}
                           className="text-[10px] text-blue-500 border border-blue-200 px-2 py-0.5 rounded hover:bg-blue-50"
                           title="View photos"

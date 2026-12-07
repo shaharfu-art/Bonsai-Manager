@@ -9,6 +9,7 @@ import TreeProfilePage from './pages/TreeProfilePage'
 import AddTreePage from './pages/AddTreePage'
 import SettingsPage from './pages/SettingsPage'
 import AdminPage from './pages/AdminPage'
+import AdminPushLogsPage from './pages/AdminPushLogsPage'
 import CommunityPage from './pages/CommunityPage'
 import NotificationsPage from './pages/NotificationsPage'
 import UserProfilePage from './pages/UserProfilePage'
@@ -157,6 +158,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <AdminPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/push-logs/:userId"
+            element={
+              <ProtectedRoute>
+                <AdminPushLogsPage />
               </ProtectedRoute>
             }
           />

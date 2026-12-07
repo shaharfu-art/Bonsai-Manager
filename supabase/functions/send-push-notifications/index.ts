@@ -4,6 +4,7 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
+import { logPush } from '../_shared/push-log.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -19,6 +20,10 @@ serve(async (req) => {
   }
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+  // Retention: this runs daily, so drop push logs older than 2 months here
+  const { error: cleanupErr } = await supabase.rpc('cleanup_push_logs')
+  if (cleanupErr) console.warn('cleanup_push_logs failed:', cleanupErr.message)
 
   try {
     // 1. Get all alert configs
@@ -168,6 +173,7 @@ serve(async (req) => {
       let pushSentForThisNotif = false
 
       for (const sub of userSubs) {
+        let pushPayload = ''
         try {
           const lang = sub.language === 'en' ? 'en' : 'he'
           const treatmentLabel = treatmentNames[lang]?.[notif.treatment_type] ?? notif.treatment_type
@@ -175,7 +181,7 @@ serve(async (req) => {
             ? `${treatmentLabel} — ${dueText.he}`
             : `${treatmentLabel} ${dueText.en}`
 
-          const pushPayload = JSON.stringify({
+          pushPayload = JSON.stringify({
             title: `🌿 ${treeName}`,
             body,
             url: notif.url,
@@ -190,6 +196,7 @@ serve(async (req) => {
             VAPID_PRIVATE_KEY
           )
 
+          await logPush(supabase, { userId: notif.user_id, subscriptionId: sub.id, type: 'treatment_due', payload: pushPayload, statusCode: response.status })
           if (response.ok) {
             sentCount++
             pushSentForThisNotif = true
@@ -198,6 +205,7 @@ serve(async (req) => {
           }
         } catch (err) {
           console.error('Push send error:', err)
+          await logPush(supabase, { userId: notif.user_id, subscriptionId: sub.id, type: 'treatment_due', payload: pushPayload, error: err })
         }
       }
 

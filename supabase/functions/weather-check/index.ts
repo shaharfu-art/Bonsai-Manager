@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
+import { logPush } from '../_shared/push-log.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -162,7 +163,7 @@ serve(async (req) => {
       const recentActivity = (recentTreatments ?? []).map(t => `${t.treatment_type} (${t.treatment_date})`).join(', ')
 
       // Get push subscriptions
-      const { data: subs, error: subsErr } = await supabase.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', user.id)
+      const { data: subs, error: subsErr } = await supabase.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', user.id)
       if (!subs || subs.length === 0) {
         continue
       }
@@ -193,9 +194,11 @@ serve(async (req) => {
 
       for (const sub of subs) {
         try {
-          await webPush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, pushPayload)
+          const res = await webPush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, pushPayload)
           totalSent++
+          await logPush(supabase, { userId: user.id, subscriptionId: sub.id, type: 'weather', payload: pushPayload, statusCode: res.statusCode })
         } catch (e: any) {
+          await logPush(supabase, { userId: user.id, subscriptionId: sub.id, type: 'weather', payload: pushPayload, error: e })
           if (e.statusCode === 404 || e.statusCode === 410) {
             await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
           }

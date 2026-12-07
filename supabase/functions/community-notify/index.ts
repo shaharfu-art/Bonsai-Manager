@@ -4,6 +4,7 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
+import { logPush } from '../_shared/push-log.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -92,17 +93,18 @@ serve(async (req) => {
     // Send push notification to each friend
     let sentCount = 0
 
+    const payload = JSON.stringify({
+      title: '🌳 עץ חדש בקהילה!',
+      body: `🌳 ${senderName} שיתף עץ חדש: ${tree_name}`,
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+      data: {
+        url: '/community',
+      },
+    })
+
     for (const sub of subscriptions) {
       try {
-        const payload = JSON.stringify({
-          title: '🌳 עץ חדש בקהילה!',
-          body: `🌳 ${senderName} שיתף עץ חדש: ${tree_name}`,
-          icon: '/pwa-192x192.png',
-          badge: '/pwa-192x192.png',
-          data: {
-            url: '/community',
-          },
-        })
 
         if (VAPID_PRIVATE_KEY && VAPID_PUBLIC_KEY) {
           // Use web-push for proper VAPID signing
@@ -122,6 +124,7 @@ serve(async (req) => {
           }
 
           const result = await webPush.sendNotification(pushSubscription, payload)
+          await logPush(supabase, { userId: sub.user_id, subscriptionId: sub.id, type: 'community_share', payload, statusCode: result.statusCode })
           if (result.statusCode >= 200 && result.statusCode < 300) {
             sentCount++
           } else if (result.statusCode === 410) {
@@ -143,6 +146,7 @@ serve(async (req) => {
             body: payload,
           })
 
+          await logPush(supabase, { userId: sub.user_id, subscriptionId: sub.id, type: 'community_share', payload, statusCode: pushRes.status })
           if (pushRes.ok) {
             sentCount++
           } else if (pushRes.status === 410) {
@@ -151,6 +155,7 @@ serve(async (req) => {
         }
       } catch (err) {
         console.warn('Push send error:', err)
+        await logPush(supabase, { userId: sub.user_id, subscriptionId: sub.id, type: 'community_share', payload, error: err })
       }
     }
 
