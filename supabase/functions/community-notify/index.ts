@@ -6,6 +6,7 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { getUserLanguages } from '../_shared/lang.ts'
+import { getUserPrefs, isPrefEnabled } from '../_shared/prefs.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -79,11 +80,13 @@ serve(async (req) => {
       req.from_user_id === user_id ? req.to_user_id : req.from_user_id
     )
 
-    // Get push subscriptions for all friends
-    const { data: subscriptions } = await supabase
+    // Get push subscriptions for friends who didn't turn off community notifications
+    const friendPrefs = await getUserPrefs(supabase, friendIds)
+    const { data: allSubscriptions } = await supabase
       .from('push_subscriptions')
       .select('*')
       .in('user_id', friendIds)
+    const subscriptions = (allSubscriptions ?? []).filter(s => isPrefEnabled(friendPrefs.get(s.user_id), 'community_share'))
 
     if (!subscriptions || subscriptions.length === 0) {
       return new Response(JSON.stringify({ ok: true, sent: 0, message: 'No push subscriptions' }), {

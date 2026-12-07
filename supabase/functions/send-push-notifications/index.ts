@@ -7,6 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { getUserLanguages } from '../_shared/lang.ts'
 import { localHour } from '../_shared/time.ts'
+import { isPrefEnabled } from '../_shared/prefs.ts'
 
 // Treatment reminders go out from 08:00 local time, never during quiet hours (22:00+)
 const SEND_FROM_HOUR = 8
@@ -48,14 +49,17 @@ serve(async (req) => {
     // Local send window: this runs hourly; each user is handled once it's 08:00–21:59 in their
     // own time zone. The 2-day last_push_sent_at throttle prevents repeats on later runs.
     const configUserIds = [...new Set(allConfigs.map(c => c.user_id))]
-    const { data: tzRows } = await supabase.from('user_profiles').select('id, timezone').in('id', configUserIds)
+    const { data: tzRows } = await supabase.from('user_profiles').select('id, timezone, notification_prefs').in('id', configUserIds)
     const tzMap = new Map((tzRows ?? []).map(r => [r.id, r.timezone]))
+    const prefsMap = new Map((tzRows ?? []).map(r => [r.id, r.notification_prefs]))
     const configs = allConfigs.filter(c => {
+      // User turned off treatment reminders
+      if (!isPrefEnabled(prefsMap.get(c.user_id), 'treatment_due')) return false
       const h = localHour(tzMap.get(c.user_id))
       return h >= SEND_FROM_HOUR && h < SEND_UNTIL_HOUR
     })
     if (configs.length === 0) {
-      return new Response(JSON.stringify({ sent: 0, message: 'No users in local send window' }), {
+      return new Response(JSON.stringify({ sent: 0, message: 'No users in local send window (or reminders turned off)' }), {
         headers: { 'Content-Type': 'application/json' },
       })
     }

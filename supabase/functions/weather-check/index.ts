@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { normalizeLang, type Lang } from '../_shared/lang.ts'
 import { isQuietHours, safeTz } from '../_shared/time.ts'
+import { isPrefEnabled, weatherPrefKey } from '../_shared/prefs.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -116,7 +117,7 @@ serve(async (req) => {
     // Get users with location
     const { data: users } = await supabase
       .from('user_profiles')
-      .select('id, trees_lat, trees_lng, trees_city, language, timezone')
+      .select('id, trees_lat, trees_lng, trees_city, language, timezone, notification_prefs')
       .not('trees_lat', 'is', null)
 
     if (!users || users.length === 0) {
@@ -129,13 +130,18 @@ serve(async (req) => {
 
     for (const user of users) {
       if (!testMode && isQuietHours(user.timezone)) { skippedQuiet++; continue }
+      // All weather alert types turned off: skip the forecast fetch entirely
+      if ((['weather_heat', 'weather_frost', 'weather_wind', 'weather_rain', 'weather_dry'] as const)
+        .every(k => !isPrefEnabled(user.notification_prefs, k))) continue
 
       // Fetch 3-day forecast
       const weatherRes = await fetch(
         `https://api.open-meteo.com/v1/forecast?latitude=${user.trees_lat}&longitude=${user.trees_lng}&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_sum,relative_humidity_2m_mean&timezone=auto&forecast_days=3`
       )
       const weatherData = await weatherRes.json()
+      // Drop alert types the user turned off in settings (before the Gemini call)
       const alerts = checkAlerts(weatherData.daily, thresholds, isInIsrael(user.trees_lat, user.trees_lng))
+        .filter(a => isPrefEnabled(user.notification_prefs, weatherPrefKey(a.type)))
 
       if (alerts.length === 0) continue
 

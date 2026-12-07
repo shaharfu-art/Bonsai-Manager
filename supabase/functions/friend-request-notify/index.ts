@@ -5,6 +5,7 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { getUserLanguages } from '../_shared/lang.ts'
+import { getUserPrefs, isPrefEnabled } from '../_shared/prefs.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -68,6 +69,14 @@ serve(async (req) => {
 
     if (!subscriptions || subscriptions.length === 0) {
       return new Response(JSON.stringify({ ok: true, message: 'No push subscription' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    // Recipient turned off friend request notifications
+    const prefs = (await getUserPrefs(supabase, [to_user_id])).get(to_user_id)
+    if (!isPrefEnabled(prefs, 'friend_request')) {
+      return new Response(JSON.stringify({ ok: true, sent: 0, message: 'Turned off by recipient' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }

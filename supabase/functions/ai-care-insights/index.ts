@@ -4,6 +4,7 @@ import { logPush } from '../_shared/push-log.ts'
 import { normalizeLang } from '../_shared/lang.ts'
 import { isQuietHours, safeTz } from '../_shared/time.ts'
 import { getSeasonInfo } from '../_shared/season.ts'
+import { isPrefEnabled } from '../_shared/prefs.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -45,7 +46,7 @@ serve(async (req) => {
     // Get users with push subscriptions and trees
     const { data: users } = await supabase
       .from('user_profiles')
-      .select('id, trees_city, trees_lat, last_care_insight_at, language, timezone')
+      .select('id, trees_city, trees_lat, last_care_insight_at, language, timezone, notification_prefs')
       .not('trees_lat', 'is', null)
 
     if (!users || users.length === 0) {
@@ -56,6 +57,7 @@ serve(async (req) => {
 
     for (const user of users) {
       if (isQuietHours(user.timezone)) continue
+      if (!isPrefEnabled(user.notification_prefs, 'care_insight')) continue
       const tz = safeTz(user.timezone)
 
       // Throttle: max 1 care insight per week per user

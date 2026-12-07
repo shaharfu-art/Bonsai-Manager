@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase-client'
 import { subscribeToPush, unsubscribeFromPush } from '../lib/push-notifications'
 import { usePlan, PLAN_LIMITS } from '../hooks/usePlan'
+import NotificationPreferences from '../components/NotificationPreferences'
 
 const SettingsPage: React.FC = () => {
   const { t, i18n } = useTranslation()
@@ -279,6 +280,7 @@ return (
       </label>
       {loading && <p className="text-xs text-gray-400 mt-2">{t('common.loading')}</p>}
       {debugInfo && <p className="text-xs text-gray-500 mt-2">{debugInfo}</p>}
+      {enabled && !loading && <NotificationPreferences isRtl={isRtl} />}
     </>
   )
 }
