@@ -1,8 +1,10 @@
-import React, { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useMemo, useEffect } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Layout from '../components/Layout'
 import { useAllTreatments, type CalendarTreatment } from '../hooks/useAllTreatments'
+import { useUserProfile } from '../hooks/useUserProfile'
+import { supabase } from '../lib/supabase-client'
 
 const TREATMENT_ICONS: Record<string, string> = {
   watering: '💧', fertilizing: '🌱', branch_pruning: '✂️', root_pruning: '🌿',
@@ -37,9 +39,24 @@ const CalendarPage: React.FC = () => {
   const isRtl = i18n.language === 'he'
   const locale = isRtl ? 'he-IL' : 'en-US'
 
-  const { treatments, loading } = useAllTreatments()
+  // Admin mode: /admin/calendar/:userId shows that user's calendar (read-only)
+  const { userId: viewedUserId } = useParams<{ userId: string }>()
+  const isAdminView = !!viewedUserId
+  const { isAdmin, loading: profileLoading } = useUserProfile()
+  const [viewedUserName, setViewedUserName] = useState('')
+
+  useEffect(() => {
+    if (!viewedUserId || !isAdmin) return
+    supabase.from('user_profiles').select('display_name, email').eq('id', viewedUserId).single()
+      .then(({ data }) => setViewedUserName(data?.display_name || data?.email || ''))
+  }, [viewedUserId, isAdmin])
+
+  const { treatments, loading } = useAllTreatments(isAdminView ? viewedUserId : undefined)
   const [view, setView] = useState<ViewMode>('month')
   const [cursor, setCursor] = useState(new Date())
+
+  // In admin mode the tree pages belong to another user, so items are not clickable
+  const onItemClick = (treeId: string) => { if (!isAdminView) navigate(`/trees/${treeId}`) }
 
   // Group treatments by date key for fast lookup
   const byDate = useMemo(() => {
@@ -72,9 +89,25 @@ const CalendarPage: React.FC = () => {
     return Array.from({ length: 7 }, (_, i) => addDays(base, i).toLocaleDateString(locale, { weekday: 'short' }))
   }, [locale])
 
+  if (isAdminView && !profileLoading && !isAdmin) {
+    return (
+      <Layout>
+        <div className="text-center py-20 text-red-600">⛔ {isRtl ? 'אין גישה' : 'No access'}</div>
+      </Layout>
+    )
+  }
+
   return (
     <Layout>
       <div className="max-w-5xl mx-auto" dir={isRtl ? 'rtl' : 'ltr'}>
+        {isAdminView && (
+          <div className="mb-3 flex items-center justify-between gap-2 bg-purple-50 border border-purple-200 text-purple-800 rounded-lg px-3 py-2 text-xs">
+            <span>👁️ {isRtl ? 'צפייה כאדמין ביומן של' : 'Admin view of calendar for'} <b>{viewedUserName || viewedUserId}</b></span>
+            <button onClick={() => navigate('/admin')} className="hover:underline">
+              {isRtl ? '→ חזרה לניהול' : '← Back to admin'}
+            </button>
+          </div>
+        )}
         {/* Header */}
         <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
           <h1 className="text-xl font-bold text-gray-800 flex items-center gap-2">
@@ -116,8 +149,8 @@ const CalendarPage: React.FC = () => {
           </div>
         ) : (
           <>
-            {view === 'month' && <MonthView cursor={cursor} byDate={byDate} weekdayLabels={weekdayLabels} today={todayDate} onItemClick={(tid) => navigate(`/trees/${tid}`)} isRtl={isRtl} />}
-            {view === 'week' && <WeekView cursor={cursor} byDate={byDate} today={todayDate} locale={locale} onItemClick={(tid) => navigate(`/trees/${tid}`)} t={t} />}
+            {view === 'month' && <MonthView cursor={cursor} byDate={byDate} weekdayLabels={weekdayLabels} today={todayDate} onItemClick={onItemClick} isRtl={isRtl} />}
+            {view === 'week' && <WeekView cursor={cursor} byDate={byDate} today={todayDate} locale={locale} onItemClick={onItemClick} t={t} />}
             {view === 'year' && <YearView cursor={cursor} byDate={byDate} locale={locale} onMonthClick={(m) => { setCursor(new Date(cursor.getFullYear(), m, 1)); setView('month') }} />}
           </>
         )}

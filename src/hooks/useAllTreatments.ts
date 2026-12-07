@@ -16,8 +16,11 @@ interface UseAllTreatmentsResult {
  * Fetches ALL treatment logs for the current user across every tree, plus the
  * expected future occurrences from recurrence configs. Used by the calendar view. Read-only.
  */
-export function useAllTreatments(): UseAllTreatmentsResult {
-  const { user } = useAuth()
+export function useAllTreatments(targetUserId?: string): UseAllTreatmentsResult {
+  const { user: authUser } = useAuth()
+  // Admins can view another user's calendar; RLS "Admins read all ..." policies allow the reads
+  const user = authUser ? { id: targetUserId ?? authUser.id } : null
+  const userId = user?.id
   const [treatments, setTreatments] = useState<CalendarTreatment[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -82,7 +85,8 @@ export function useAllTreatments(): UseAllTreatmentsResult {
     } finally {
       setLoading(false)
     }
-  }, [user])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
 
   useEffect(() => {
     fetchAll()

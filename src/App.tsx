@@ -162,6 +162,14 @@ function App() {
             }
           />
           <Route
+            path="/admin/calendar/:userId"
+            element={
+              <ProtectedRoute>
+                <CalendarPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/push-logs/:userId"
             element={
               <ProtectedRoute>

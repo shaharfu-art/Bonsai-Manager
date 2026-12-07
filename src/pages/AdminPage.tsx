@@ -471,6 +471,13 @@ return (
                           🌳
                         </button>
                         <button
+                          onClick={() => navigate(`/admin/calendar/${user.id}`)}
+                          className="text-[10px] text-teal-600 border border-teal-200 px-2 py-0.5 rounded hover:bg-teal-50"
+                          title="User calendar"
+                        >
+                          📅
+                        </button>
+                        <button
                           onClick={() => navigate(`/admin/push-logs/${user.id}`)}
                           className="text-[10px] text-amber-600 border border-amber-200 px-2 py-0.5 rounded hover:bg-amber-50"
                           title="Push messages"
