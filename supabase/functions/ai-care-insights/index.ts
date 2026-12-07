@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { normalizeLang } from '../_shared/lang.ts'
-import { isQuietHours, safeTz } from '../_shared/time.ts'
+import { localHour, safeTz } from '../_shared/time.ts'
 import { getSeasonInfo } from '../_shared/season.ts'
 import { isPrefEnabled } from '../_shared/prefs.ts'
 
@@ -18,6 +18,12 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey',
 }
+
+// Runs hourly (cron-job.org). Each user is handled once a day during 08:00–20:00 local time.
+const SEND_FROM_HOUR = 8
+const SEND_UNTIL_HOUR = 20
+// < 24h so the daily check doesn't drift an hour later every day
+const CHECK_EVERY_HOURS = 20
 
 // Treatment types we care about (not watering)
 const CARE_TYPES = ['fertilizing', 'branch_pruning', 'root_pruning', 'repotting', 'wiring', 'wire_removal']
@@ -41,12 +47,12 @@ serve(async (req) => {
     }
     if (!isAuthorized) return new Response('Unauthorized', { status: 401, headers: corsHeaders })
 
-    // Quiet hours (22:00-05:30) are checked per user in their local time zone
+    // Send window (08:00–20:00) is checked per user in their local time zone
 
     // Get users with push subscriptions and trees
     const { data: users } = await supabase
       .from('user_profiles')
-      .select('id, trees_city, trees_lat, last_care_insight_at, language, timezone, notification_prefs')
+      .select('id, trees_city, trees_lat, last_care_insight_at, last_care_check_at, language, timezone, notification_prefs')
       .not('trees_lat', 'is', null)
 
     if (!users || users.length === 0) {
@@ -55,9 +61,14 @@ serve(async (req) => {
 
     let totalSent = 0
 
+    let checked = 0
+
     for (const user of users) {
-      if (isQuietHours(user.timezone)) continue
+      // Cheap checks first, before any query or Gemini call
       if (!isPrefEnabled(user.notification_prefs, 'care_insight')) continue
+      // Local send window (runs hourly; each user is handled during their local daytime)
+      const h = localHour(user.timezone)
+      if (h < SEND_FROM_HOUR || h >= SEND_UNTIL_HOUR) continue
       const tz = safeTz(user.timezone)
 
       // Throttle: max 1 care insight per week per user
@@ -65,6 +76,12 @@ serve(async (req) => {
         const lastSent = new Date(user.last_care_insight_at).getTime()
         const daysSinceLastInsight = (Date.now() - lastSent) / (1000 * 60 * 60 * 24)
         if (daysSinceLastInsight < 7) continue
+      }
+
+      // Throttle: ask Gemini at most once a day per user (even when the answer was NONE)
+      if (user.last_care_check_at) {
+        const hoursSinceCheck = (Date.now() - new Date(user.last_care_check_at).getTime()) / (1000 * 60 * 60)
+        if (hoursSinceCheck < CHECK_EVERY_HOURS) continue
       }
 
       // Get user's push subscriptions
@@ -161,7 +178,11 @@ If nothing urgent — respond with exactly: NONE`
         if (text && text !== 'NONE' && !text.startsWith('NONE')) {
           insight = text.slice(0, 180)
         }
-      } catch { /* skip this user */ continue }
+      } catch { /* Gemini failed: don't mark as checked, retry on the next run */ continue }
+
+      // Gemini answered (insight or NONE): don't ask again for this user until tomorrow
+      checked++
+      await supabase.from('user_profiles').update({ last_care_check_at: new Date().toISOString() }).eq('id', user.id)
 
       if (!insight) continue
 
@@ -193,7 +214,7 @@ If nothing urgent — respond with exactly: NONE`
       await supabase.from('user_profiles').update({ last_care_insight_at: new Date().toISOString() }).eq('id', user.id)
     }
 
-    return new Response(JSON.stringify({ message: 'Care insights complete', sent: totalSent, usersChecked: users.length }), {
+    return new Response(JSON.stringify({ message: 'Care insights complete', sent: totalSent, geminiChecks: checked, usersWithLocation: users.length }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
   } catch (err) {
