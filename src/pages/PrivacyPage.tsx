@@ -1,73 +1,139 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+// Single source of truth: public/privacy-he.md and public/privacy-en.md
 const PrivacyPage: React.FC = () => {
   const { i18n } = useTranslation()
   const navigate = useNavigate()
   const isRtl = i18n.language === 'he'
+  const file = isRtl ? '/privacy-he.md' : '/privacy-en.md'
+  // Result is keyed by file, so switching language shows the spinner until the new text arrives
+  const [result, setResult] = useState<{ file: string; text: string | null; failed: boolean } | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch(file)
+      .then(r => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then(text => { if (!cancelled) setResult({ file, text, failed: false }) })
+      .catch(() => { if (!cancelled) setResult({ file, text: null, failed: true }) })
+    return () => { cancelled = true }
+  }, [file])
+
+  const current = result?.file === file ? result : null
+  const markdown = current?.text ?? null
+  const failed = current?.failed ?? false
 
   return (
     <div className="min-h-screen bg-[#f0f7f4] p-4">
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow p-6">
-        <button onClick={() => navigate(-1 as any)} className="text-[#2d6a4f] text-sm mb-4 hover:underline">
-          ← {isRtl ? 'חזרה' : 'Back'}
+      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow p-6" dir={isRtl ? 'rtl' : 'ltr'}>
+        <button onClick={() => navigate(-1)} className="text-[#2d6a4f] text-sm mb-4 hover:underline">
+          {isRtl ? '→ חזרה' : '← Back'}
         </button>
 
-        {isRtl ? (
-          <div className="prose prose-sm max-w-none text-gray-700" dir="rtl">
-            <h1 className="text-xl font-bold text-[#2d6a4f]">מדיניות פרטיות - YUTAKA Tree Manager</h1>
-            <p className="text-xs text-gray-400">עדכון אחרון: יולי 2026</p>
-
-            <h2>1. מידע שאנו אוספים</h2>
-            <p>כתובת אימייל, מיקום גיאוגרפי (באישור), תמונות, נתוני עצים, ונתוני שימוש.</p>
-
-            <h2>2. שימוש במידע</h2>
-            <p>מתן השירות, שיפור האפליקציה, שליחת תזכורות, ותקשורת עם המשתמש.</p>
-
-            <h2>3. שיתוף מידע</h2>
-            <p>אנו <strong>לא</strong> מוכרים מידע אישי. שיתוף רק עם ספקי שירות טכניים הנדרשים לתפעול, ומודל AI (ללא פרטים מזהים).</p>
-
-            <h2>4. אבטחה</h2>
-            <p>תקשורת מוצפנת (HTTPS), גישה מוגבלת למשתמש עצמו (Row Level Security).</p>
-
-            <h2>5. זכויות המשתמש</h2>
-            <p>גישה למידע, מחיקת חשבון, תיקון מידע שגוי, וניוד נתונים.</p>
-
-            <h2>6. עוגיות</h2>
-            <p>שימוש ב-localStorage לשמירת session, העדפות, ו-cache.</p>
-
-            <p className="text-xs text-gray-400 mt-8">לשאלות: WhatsApp 050-7388838</p>
+        {failed ? (
+          <p className="text-sm text-red-600">
+            {isRtl ? 'לא ניתן לטעון את מדיניות הפרטיות. נסה שוב מאוחר יותר.' : 'Could not load the privacy policy. Please try again later.'}
+          </p>
+        ) : markdown === null ? (
+          <div className="flex justify-center py-10">
+            <div className="w-6 h-6 border-4 border-green-600 border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
-          <div className="prose prose-sm max-w-none text-gray-700">
-            <h1 className="text-xl font-bold text-[#2d6a4f]">Privacy Policy - YUTAKA Tree Manager</h1>
-            <p className="text-xs text-gray-400">Last updated: July 2026</p>
-
-            <h2>1. Information We Collect</h2>
-            <p>Email address, geographic location (with permission), photos, tree data, and usage data.</p>
-
-            <h2>2. How We Use Information</h2>
-            <p>Providing the service, improving the app, sending reminders, and communicating with users.</p>
-
-            <h2>3. Information Sharing</h2>
-            <p>We <strong>do not</strong> sell personal information. Shared only with technical service providers and AI model (without identifying info).</p>
-
-            <h2>4. Security</h2>
-            <p>Encrypted communication (HTTPS), access limited to user themselves (Row Level Security).</p>
-
-            <h2>5. User Rights</h2>
-            <p>Access, deletion, correction, and data portability.</p>
-
-            <h2>6. Cookies</h2>
-            <p>Uses localStorage for session, preferences, and caching.</p>
-
-            <p className="text-xs text-gray-400 mt-8">Questions: WhatsApp +972-50-7388838</p>
-          </div>
+          <MarkdownView source={markdown} />
         )}
       </div>
     </div>
   )
+}
+
+// ─── Minimal Markdown renderer (headings, paragraphs, lists, tables, **bold**) ───
+// Renders React elements only (no innerHTML), so file content can't inject markup.
+
+function renderInline(text: string): React.ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**')
+      ? <strong key={i} className="font-semibold text-gray-800">{part.slice(2, -2)}</strong>
+      : <React.Fragment key={i}>{part}</React.Fragment>
+  )
+}
+
+const splitRow = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())
+
+const MarkdownView: React.FC<{ source: string }> = ({ source }) => {
+  const lines = source.replace(/\r\n/g, '\n').split('\n')
+  const blocks: React.ReactNode[] = []
+  let i = 0
+
+  while (i < lines.length) {
+    const line = lines[i]
+    const trimmed = line.trim()
+
+    if (!trimmed) { i++; continue }
+
+    if (trimmed.startsWith('# ')) {
+      blocks.push(<h1 key={i} className="text-xl font-bold text-[#2d6a4f] mb-2">{renderInline(trimmed.slice(2))}</h1>)
+      i++
+      continue
+    }
+
+    if (trimmed.startsWith('## ')) {
+      blocks.push(<h2 key={i} className="text-base font-bold text-gray-800 mt-6 mb-2">{renderInline(trimmed.slice(3))}</h2>)
+      i++
+      continue
+    }
+
+    if (trimmed.startsWith('- ')) {
+      const items: string[] = []
+      while (i < lines.length && lines[i].trim().startsWith('- ')) {
+        items.push(lines[i].trim().slice(2))
+        i++
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="list-disc ps-5 space-y-1 my-2 text-sm text-gray-700">
+          {items.map((it, j) => <li key={j}>{renderInline(it)}</li>)}
+        </ul>
+      )
+      continue
+    }
+
+    if (trimmed.startsWith('|')) {
+      const rows: string[][] = []
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        const cells = splitRow(lines[i])
+        if (!cells.every(c => /^:?-{3,}:?$/.test(c))) rows.push(cells) // skip the |---| separator
+        i++
+      }
+      const [head, ...body] = rows
+      blocks.push(
+        <div key={`tbl-${i}`} className="overflow-x-auto my-3">
+          <table className="w-full text-xs border border-gray-200">
+            <thead className="bg-gray-50">
+              <tr>{head.map((c, j) => <th key={j} className="text-start font-semibold text-gray-700 px-2 py-1.5 border-b border-gray-200">{renderInline(c)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {body.map((r, k) => (
+                <tr key={k} className="border-t border-gray-100 align-top">
+                  {r.map((c, j) => <td key={j} className="px-2 py-1.5 text-gray-600">{renderInline(c)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+      continue
+    }
+
+    // Paragraph: consecutive non-special lines
+    const para: string[] = []
+    while (i < lines.length && lines[i].trim() && !/^(#|- |\|)/.test(lines[i].trim())) {
+      para.push(lines[i].trim())
+      i++
+    }
+    blocks.push(<p key={`p-${i}`} className="text-sm text-gray-700 my-2 leading-relaxed">{renderInline(para.join(' '))}</p>)
+  }
+
+  return <div>{blocks}</div>
 }
 
 export default PrivacyPage
