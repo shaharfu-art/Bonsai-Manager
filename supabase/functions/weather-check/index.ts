@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
+import { normalizeLang, type Lang } from '../_shared/lang.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -58,9 +59,16 @@ function alertEmoji(type: string): string {
   return map[type] ?? '⚠️'
 }
 
-function alertTitle(type: string): string {
-  const map: Record<string, string> = { extreme_heat: 'התראת חמסין קיצוני!', heatwave: 'התראת חום', frost: 'התראת כפור!', strong_wind: 'רוחות חזקות', heavy_rain: 'גשם כבד צפוי', dry_east_wind: 'רוח מזרחית יבשה', haze: 'אובך ושרב' }
-  return map[type] ?? 'התראת מזג אוויר'
+function alertTitle(type: string, lang: Lang): string {
+  const map: Record<Lang, Record<string, string>> = {
+    he: { extreme_heat: 'התראת חמסין קיצוני!', heatwave: 'התראת חום', frost: 'התראת כפור!', strong_wind: 'רוחות חזקות', heavy_rain: 'גשם כבד צפוי', dry_east_wind: 'רוח מזרחית יבשה', haze: 'אובך ושרב' },
+    en: { extreme_heat: 'Extreme heat alert!', heatwave: 'Heat alert', frost: 'Frost alert!', strong_wind: 'Strong winds', heavy_rain: 'Heavy rain expected', dry_east_wind: 'Dry east wind', haze: 'Haze and dry heat' },
+  }
+  return map[lang][type] ?? (lang === 'en' ? 'Weather alert' : 'התראת מזג אוויר')
+}
+
+function alertUnit(unit: string, lang: Lang): string {
+  return lang === 'en' && unit === '% לחות' ? '% humidity' : unit
 }
 
 serve(async (req) => {
@@ -105,7 +113,7 @@ serve(async (req) => {
     // Get users with location
     const { data: users } = await supabase
       .from('user_profiles')
-      .select('id, trees_lat, trees_lng, trees_city')
+      .select('id, trees_lat, trees_lng, trees_city, language')
       .not('trees_lat', 'is', null)
 
     if (!users || users.length === 0) {
@@ -168,22 +176,24 @@ serve(async (req) => {
         continue
       }
 
-      // Generate recommendation with Gemini
-      const alertSummary = alertsToSend.map(a => `${alertEmoji(a.type)} ${a.day}: ${a.value}${a.unit}`).join(', ')
-      let recommendation = `${alertEmoji(alertsToSend[0].type)} ${alertTitle(alertsToSend[0].type)} — ${alertsToSend[0].value}${alertsToSend[0].unit}. הגן על העצים!`
+      // Generate recommendation with Gemini, in the user's language
+      const lang = normalizeLang(user.language)
+      const first = alertsToSend[0]
+      const alertSummary = alertsToSend.map(a => `${alertEmoji(a.type)} ${a.day}: ${a.value}${alertUnit(a.unit, 'en')}`).join(', ')
+      let recommendation = `${alertEmoji(first.type)} ${alertTitle(first.type, lang)} — ${first.value}${alertUnit(first.unit, lang)}. ${lang === 'en' ? 'Protect your trees!' : 'הגן על העצים!'}`
 
       try {
         const { GoogleGenAI } = await import('npm:@google/genai')
         const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY })
-        const today = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
-        const prompt = `You are a bonsai expert. Today is ${today}. Weather alerts for the next 3 days: ${alertSummary}. Trees: ${treeNames || 'bonsai trees'}. Recent care activities: ${recentActivity || 'none in last 3 days'}. Write a SHORT push notification (max 120 chars) in Hebrew with actionable advice. Mention the correct days (tomorrow, day after, etc.) - NOT "today" unless the alert is actually for today. Include emoji.`
+        const today = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
+        const prompt = `You are a bonsai expert. Today is ${today}. Weather alerts for the next 3 days: ${alertSummary}. Trees: ${treeNames || 'bonsai trees'}. Recent care activities: ${recentActivity || 'none in last 3 days'}. Write a SHORT push notification (max 120 chars) in ${lang === 'en' ? 'English' : 'Hebrew'} with actionable advice. Mention the correct days (tomorrow, day after, etc.) - NOT "today" unless the alert is actually for today. Include emoji.`
         const response = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: prompt })
         if (response.text) recommendation = response.text.slice(0, 180)
       } catch { /* use fallback */ }
 
       // Send push
       const pushPayload = JSON.stringify({
-        title: `${alertEmoji(alertsToSend[0].type)} ${alertTitle(alertsToSend[0].type)}`,
+        title: `${alertEmoji(first.type)} ${alertTitle(first.type, lang)}`,
         body: recommendation,
         icon: '/pwa-192x192.png',
         data: { url: '/dashboard' }

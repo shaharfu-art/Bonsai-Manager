@@ -22,6 +22,8 @@ const isRtl = i18n.language === 'he'
     localStorage.setItem('language', lang)
     document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr'
     document.documentElement.lang = lang
+    // Keep the server in sync so push notifications use the chosen language
+    if (user) supabase.from('user_profiles').update({ language: lang === 'en' ? 'en' : 'he' }).eq('id', user.id).then(() => {})
   }
 
   

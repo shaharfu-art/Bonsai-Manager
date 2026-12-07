@@ -5,6 +5,7 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
+import { getUserLanguages } from '../_shared/lang.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -58,7 +59,7 @@ serve(async (req) => {
       .eq('id', user_id)
       .single()
 
-    const senderName = senderProfile?.display_name ?? senderProfile?.username ?? 'משתמש'
+    const senderProfileName = senderProfile?.display_name ?? senderProfile?.username ?? null
 
     // Find all friends of the user (from friend_requests WHERE status='accepted')
     const { data: friendRequests } = await supabase
@@ -93,17 +94,27 @@ serve(async (req) => {
     // Send push notification to each friend
     let sentCount = 0
 
-    const payload = JSON.stringify({
-      title: '🌳 עץ חדש בקהילה!',
-      body: `🌳 ${senderName} שיתף עץ חדש: ${tree_name}`,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
-      data: {
-        url: '/community',
-      },
-    })
+    // One payload per language; each friend gets the one matching their profile language
+    const langs = await getUserLanguages(supabase, friendIds)
+    const payloads = {
+      he: JSON.stringify({
+        title: '🌳 עץ חדש בקהילה!',
+        body: `🌳 ${senderProfileName ?? 'משתמש'} שיתף עץ חדש: ${tree_name}`,
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        data: { url: '/community' },
+      }),
+      en: JSON.stringify({
+        title: '🌳 New tree in the community!',
+        body: `🌳 ${senderProfileName ?? 'A user'} shared a new tree: ${tree_name}`,
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        data: { url: '/community' },
+      }),
+    }
 
     for (const sub of subscriptions) {
+      const payload = payloads[langs.get(sub.user_id) ?? 'he']
       try {
 
         if (VAPID_PRIVATE_KEY && VAPID_PUBLIC_KEY) {

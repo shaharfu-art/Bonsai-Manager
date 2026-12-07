@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
+import { normalizeLang } from '../_shared/lang.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -52,7 +53,7 @@ serve(async (req) => {
     // Get users with push subscriptions and trees
     const { data: users } = await supabase
       .from('user_profiles')
-      .select('id, trees_city, last_care_insight_at')
+      .select('id, trees_city, last_care_insight_at, language')
       .not('trees_lat', 'is', null)
 
     if (!users || users.length === 0) {
@@ -131,8 +132,9 @@ serve(async (req) => {
         }
       })
 
-      // Ask Gemini for insight
-      const todayFormatted = israelTime.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+      // Ask Gemini for insight, in the user's language
+      const lang = normalizeLang(user.language)
+      const todayFormatted = israelTime.toLocaleDateString(lang === 'en' ? 'en-US' : 'he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
       const season = getSeasonInIsrael(israelTime.getMonth())
 
       const prompt = `You are an expert bonsai advisor in Israel. Today is ${todayFormatted}. Season: ${season}. Location: ${user.trees_city || 'Israel'}.
@@ -148,7 +150,7 @@ Based on the tree species, current season, and care history:
 - In autumn (Sep-Nov) — prepare for winter, possible repotting for some species.
 - Also check lastPhoto — if a tree hasn't been photographed in 90+ days, suggest documenting progress.
 
-If there is an important insight, write a SHORT push notification in Hebrew (max 140 chars) with actionable advice. Mention the specific tree name and what to do. You can combine care advice with a photo reminder if relevant.
+If there is an important insight, write a SHORT push notification in ${lang === 'en' ? 'English' : 'Hebrew'} (max 140 chars) with actionable advice. Mention the specific tree name and what to do. You can combine care advice with a photo reminder if relevant.
 If nothing urgent — respond with exactly: NONE`
 
       let insight: string | null = null
@@ -166,7 +168,7 @@ If nothing urgent — respond with exactly: NONE`
 
       // Send push
       const pushPayload = JSON.stringify({
-        title: '🌱 תובנת טיפול',
+        title: lang === 'en' ? '🌱 Care insight' : '🌱 תובנת טיפול',
         body: insight,
         icon: '/pwa-192x192.png',
         data: { url: '/dashboard' }

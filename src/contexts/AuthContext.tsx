@@ -1,6 +1,13 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase-client'
+import i18n from '../i18n'
+
+// Track last seen + the language the user actually sees (used by server-side push texts)
+const trackVisit = (userId: string) => {
+  const language = i18n.language === 'en' ? 'en' : 'he'
+  supabase.from('user_profiles').update({ last_seen_at: new Date().toISOString(), language }).eq('id', userId).then(() => {})
+}
 
 interface AuthContextType {
   user: User | null
@@ -31,9 +38,7 @@ const [loading, setLoading] = useState(true)
       setUser(session?.user ?? null)
       setLoading(false)
       // Track last seen
-      if (session?.user) {
-        supabase.from('user_profiles').update({ last_seen_at: new Date().toISOString() }).eq('id', session.user.id).then(() => {})
-      }
+      if (session?.user) trackVisit(session.user.id)
     })
 
     // Listen for auth state changes
@@ -43,9 +48,7 @@ const [loading, setLoading] = useState(true)
         setUser(session?.user ?? null)
         setLoading(false)
         // Track last seen on sign in
-        if (_event === 'SIGNED_IN' && session?.user) {
-          supabase.from('user_profiles').update({ last_seen_at: new Date().toISOString() }).eq('id', session.user.id).then(() => {})
-        }
+        if (_event === 'SIGNED_IN' && session?.user) trackVisit(session.user.id)
       }
     )
 

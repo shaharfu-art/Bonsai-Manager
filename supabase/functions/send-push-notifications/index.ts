@@ -5,6 +5,7 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
+import { getUserLanguages } from '../_shared/lang.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -164,6 +165,9 @@ serve(async (req) => {
       })
     }
 
+    // Language per user comes from user_profiles (synced from the app)
+    const userLangs = await getUserLanguages(supabase, userIds)
+
     // 6. Send Web Push notifications
     let sentCount = 0
     for (const notif of notifications) {
@@ -175,7 +179,7 @@ serve(async (req) => {
       for (const sub of userSubs) {
         let pushPayload = ''
         try {
-          const lang = sub.language === 'en' ? 'en' : 'he'
+          const lang = userLangs.get(notif.user_id) ?? 'he'
           const treatmentLabel = treatmentNames[lang]?.[notif.treatment_type] ?? notif.treatment_type
           const body = lang === 'he'
             ? `${treatmentLabel} — ${dueText.he}`
