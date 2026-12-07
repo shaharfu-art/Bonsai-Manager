@@ -6,7 +6,10 @@ import i18n from '../i18n'
 // Track last seen + the language the user actually sees (used by server-side push texts)
 const trackVisit = (userId: string) => {
   const language = i18n.language === 'en' ? 'en' : 'he'
-  supabase.from('user_profiles').update({ last_seen_at: new Date().toISOString(), language }).eq('id', userId).then(() => {})
+  // Device time zone, used for push quiet hours and local send time
+  let timezone: string | undefined
+  try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined } catch { /* keep server value */ }
+  supabase.from('user_profiles').update({ last_seen_at: new Date().toISOString(), language, ...(timezone ? { timezone } : {}) }).eq('id', userId).then(() => {})
 }
 
 interface AuthContextType {

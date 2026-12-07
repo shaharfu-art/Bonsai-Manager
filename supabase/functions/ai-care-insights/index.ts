@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { normalizeLang } from '../_shared/lang.ts'
+import { isQuietHours, safeTz, localDateStr } from '../_shared/time.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -38,22 +39,12 @@ serve(async (req) => {
     }
     if (!isAuthorized) return new Response('Unauthorized', { status: 401, headers: corsHeaders })
 
-    // Quiet hours: 22:00-05:30 Israel time
-    const israelTime = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }))
-    const hour = israelTime.getHours()
-    const minutes = israelTime.getMinutes()
-    const timeValue = hour + minutes / 60
-    if (timeValue >= 22 || timeValue < 5.5) {
-      return new Response(JSON.stringify({ message: 'Quiet hours', sent: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
-    }
-
-    // Throttle: check if we already sent care insights today
-    const today = new Date().toISOString().split('T')[0]
+    // Quiet hours (22:00-05:30) are checked per user in their local time zone
 
     // Get users with push subscriptions and trees
     const { data: users } = await supabase
       .from('user_profiles')
-      .select('id, trees_city, last_care_insight_at, language')
+      .select('id, trees_city, last_care_insight_at, language, timezone')
       .not('trees_lat', 'is', null)
 
     if (!users || users.length === 0) {
@@ -63,6 +54,11 @@ serve(async (req) => {
     let totalSent = 0
 
     for (const user of users) {
+      if (isQuietHours(user.timezone)) continue
+      const tz = safeTz(user.timezone)
+      // Month in the user's local zone (used for the season)
+      const localMonth = Number(localDateStr(tz).split('-')[1]) - 1
+
       // Throttle: max 1 care insight per week per user
       if (user.last_care_insight_at) {
         const lastSent = new Date(user.last_care_insight_at).getTime()
@@ -134,8 +130,8 @@ serve(async (req) => {
 
       // Ask Gemini for insight, in the user's language
       const lang = normalizeLang(user.language)
-      const todayFormatted = israelTime.toLocaleDateString(lang === 'en' ? 'en-US' : 'he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-      const season = getSeasonInIsrael(israelTime.getMonth())
+      const todayFormatted = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz })
+      const season = getSeasonInIsrael(localMonth)
 
       const prompt = `You are an expert bonsai advisor in Israel. Today is ${todayFormatted}. Season: ${season}. Location: ${user.trees_city || 'Israel'}.
 

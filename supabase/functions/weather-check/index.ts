@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { normalizeLang, type Lang } from '../_shared/lang.ts'
+import { isQuietHours, safeTz } from '../_shared/time.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -98,22 +99,13 @@ serve(async (req) => {
     let testMode = false
     try { const body = await req.json(); testMode = body?.test === true } catch {}
 
-    // Quiet hours: don't send between 22:00-05:30 Israel time (unless test mode)
-    if (!testMode) {
-      const israelTime = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }))
-      const hour = israelTime.getHours()
-      const minutes = israelTime.getMinutes()
-      const timeValue = hour + minutes / 60 // e.g. 5.5 = 05:30
-      if (timeValue >= 22 || timeValue < 5.5) {
-        return new Response(JSON.stringify({ message: 'Quiet hours (22:00-05:30 Israel time)', sent: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
-      }
-    }
+    // Quiet hours (22:00-05:30) are checked per user in their local time zone (skipped in test mode)
     const thresholds = testMode ? TEST_THRESHOLDS : THRESHOLDS
 
     // Get users with location
     const { data: users } = await supabase
       .from('user_profiles')
-      .select('id, trees_lat, trees_lng, trees_city, language')
+      .select('id, trees_lat, trees_lng, trees_city, language, timezone')
       .not('trees_lat', 'is', null)
 
     if (!users || users.length === 0) {
@@ -122,7 +114,11 @@ serve(async (req) => {
 
     let totalSent = 0
 
+    let skippedQuiet = 0
+
     for (const user of users) {
+      if (!testMode && isQuietHours(user.timezone)) { skippedQuiet++; continue }
+
       // Fetch 3-day forecast
       const weatherRes = await fetch(
         `https://api.open-meteo.com/v1/forecast?latitude=${user.trees_lat}&longitude=${user.trees_lng}&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_sum,relative_humidity_2m_mean&timezone=auto&forecast_days=3`
@@ -185,7 +181,7 @@ serve(async (req) => {
       try {
         const { GoogleGenAI } = await import('npm:@google/genai')
         const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY })
-        const today = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
+        const today = new Date().toLocaleDateString(lang === 'en' ? 'en-US' : 'he-IL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: safeTz(user.timezone) })
         const prompt = `You are a bonsai expert. Today is ${today}. Weather alerts for the next 3 days: ${alertSummary}. Trees: ${treeNames || 'bonsai trees'}. Recent care activities: ${recentActivity || 'none in last 3 days'}. Write a SHORT push notification (max 120 chars) in ${lang === 'en' ? 'English' : 'Hebrew'} with actionable advice. Mention the correct days (tomorrow, day after, etc.) - NOT "today" unless the alert is actually for today. Include emoji.`
         const response = await ai.models.generateContent({ model: 'gemini-2.5-flash', contents: prompt })
         if (response.text) recommendation = response.text.slice(0, 180)
@@ -220,7 +216,7 @@ serve(async (req) => {
       await supabase.from('user_profiles').update({ last_weather_push_at: new Date().toISOString(), last_weather_push_types: sentTypes }).eq('id', user.id)
     }
 
-    return new Response(JSON.stringify({ message: 'Weather check complete', sent: totalSent, usersChecked: users.length, testMode }), {
+    return new Response(JSON.stringify({ message: 'Weather check complete', sent: totalSent, usersChecked: users.length, skippedQuiet, testMode }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
   } catch (err) {

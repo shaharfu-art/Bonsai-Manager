@@ -1,11 +1,16 @@
 // Supabase Edge Function: send-push-notifications
-// Triggered by cron-job.org daily at 8:00 AM
+// Triggered by cron-job.org every hour; each user is notified from 08:00 in their local time zone
 // Checks for due/upcoming treatments and sends Web Push notifications
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2'
 import { logPush } from '../_shared/push-log.ts'
 import { getUserLanguages } from '../_shared/lang.ts'
+import { localHour } from '../_shared/time.ts'
+
+// Treatment reminders go out from 08:00 local time, never during quiet hours (22:00+)
+const SEND_FROM_HOUR = 8
+const SEND_UNTIL_HOUR = 22
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -22,20 +27,35 @@ serve(async (req) => {
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
-  // Retention: this runs daily, so drop push logs older than 2 months here
+  // Retention: this runs on a schedule, so drop push logs older than 2 months here
   const { error: cleanupErr } = await supabase.rpc('cleanup_push_logs')
   if (cleanupErr) console.warn('cleanup_push_logs failed:', cleanupErr.message)
 
   try {
     // 1. Get all alert configs
-    const { data: configs, error: configErr } = await supabase
+    const { data: allConfigs, error: configErr } = await supabase
       .from('alert_configs')
       .select('*')
       .eq('is_manual_only', false)
 
     if (configErr) throw configErr
-    if (!configs || configs.length === 0) {
+    if (!allConfigs || allConfigs.length === 0) {
       return new Response(JSON.stringify({ sent: 0, message: 'No alert configs' }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+
+    // Local send window: this runs hourly; each user is handled once it's 08:00–21:59 in their
+    // own time zone. The 2-day last_push_sent_at throttle prevents repeats on later runs.
+    const configUserIds = [...new Set(allConfigs.map(c => c.user_id))]
+    const { data: tzRows } = await supabase.from('user_profiles').select('id, timezone').in('id', configUserIds)
+    const tzMap = new Map((tzRows ?? []).map(r => [r.id, r.timezone]))
+    const configs = allConfigs.filter(c => {
+      const h = localHour(tzMap.get(c.user_id))
+      return h >= SEND_FROM_HOUR && h < SEND_UNTIL_HOUR
+    })
+    if (configs.length === 0) {
+      return new Response(JSON.stringify({ sent: 0, message: 'No users in local send window' }), {
         headers: { 'Content-Type': 'application/json' },
       })
     }
@@ -46,13 +66,13 @@ serve(async (req) => {
       .select('tree_id, treatment_type, treatment_date, user_id')
       .order('treatment_date', { ascending: false })
 
-  // 3. Get all trees for names + cover photos
+  // 3. Get all trees for names
     const { data: trees } = await supabase.from('trees').select('id, custom_name, user_id')
     const treeMap = new Map((trees ?? []).map(t => [t.id, t]))
 
-    // Get cover photos directly (is_cover = true or first photo per tree)
-    const treeIds = (trees ?? []).map(t => t.id)
+    // Cover photos (signed URLs) only for trees that get a notification in this run
     const coverPhotoMap = new Map<string, string>()
+    const loadCoverPhotos = async (treeIds: string[]) => {
     if (treeIds.length > 0) {
       const { data: coverPhotos } = await supabase
         .from('photos')
@@ -76,6 +96,7 @@ serve(async (req) => {
           }
         }
       }
+    }
     }
 
     // 4. Compute who needs notifications
@@ -121,7 +142,6 @@ serve(async (req) => {
       }
 
       if (isDue) {
-        const treeImage = coverPhotoMap.get(config.tree_id) ?? null
         // Skip if treatment was done today
         const lastLogToday = (logs ?? []).find(
           l => l.tree_id === config.tree_id && l.treatment_type === config.treatment_type && l.treatment_date === todayStr
@@ -140,7 +160,7 @@ serve(async (req) => {
           tree_id: config.tree_id,
           treatment_type: config.treatment_type,
           url: `/trees/${config.tree_id}`,
-          image: treeImage,
+          image: null, // filled in below, only for users who have a push subscription
           config_id: config.id,
         })
       }
@@ -167,6 +187,11 @@ serve(async (req) => {
 
     // Language per user comes from user_profiles (synced from the app)
     const userLangs = await getUserLanguages(supabase, userIds)
+
+    // Tree cover images, only for notifications that can actually be delivered
+    const subscribedUsers = new Set(subscriptions.map(s => s.user_id))
+    await loadCoverPhotos([...new Set(notifications.filter(n => subscribedUsers.has(n.user_id)).map(n => n.tree_id))])
+    for (const n of notifications) n.image = coverPhotoMap.get(n.tree_id) ?? null
 
     // 6. Send Web Push notifications
     let sentCount = 0
