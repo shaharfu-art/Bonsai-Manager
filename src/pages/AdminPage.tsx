@@ -320,7 +320,11 @@ return (
         )}
 
         {/* AI usage meter */}
-        <AiUsageCard summary={aiUsage} isRtl={isRtl} />
+        <AiUsageCard
+          summary={aiUsage}
+          isRtl={isRtl}
+          users={users.map(u => ({ id: u.id, name: u.display_name || u.full_name || '', email: u.email ?? null }))}
+        />
 
         {/* Top species */}
         {stats && stats.topSpecies.length > 0 && (
