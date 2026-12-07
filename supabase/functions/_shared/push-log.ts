@@ -7,6 +7,7 @@ export type PushLogType =
   | 'care_insight'
   | 'friend_request'
   | 'community_share'
+  | 'test'
 
 interface LogPushArgs {
   userId: string

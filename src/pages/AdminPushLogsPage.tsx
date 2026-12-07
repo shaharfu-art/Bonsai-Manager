@@ -31,6 +31,7 @@ const TYPE_ICON: Record<string, string> = {
   care_insight: '🌱',
   friend_request: '🤝',
   community_share: '🌳',
+  test: '🧪',
 }
 
 const AdminPushLogsPage: React.FC = () => {
