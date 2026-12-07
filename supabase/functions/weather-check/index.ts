@@ -20,9 +20,20 @@ const corsHeaders = {
 const THRESHOLDS = { heatwave: 35, extreme_heat: 38, frost: 5, strong_wind: 30, heavy_rain: 30, dry_east_wind_humidity: 30, haze_humidity: 25, haze_temp: 35 }
 const TEST_THRESHOLDS = { heatwave: 20, extreme_heat: 25, frost: 15, strong_wind: 5, heavy_rain: 1, dry_east_wind_humidity: 80, haze_humidity: 80, haze_temp: 20 }
 
+// Outside Israel the frost alert fires only on real frost (Israel keeps the cautious 5°C)
+const FROST_OUTSIDE_ISRAEL = 0
+
 interface WeatherAlert { type: string; day: string; value: number; unit: string }
 
-function checkAlerts(daily: any, t: typeof THRESHOLDS): WeatherAlert[] {
+// Rough bounding box for Israel and its immediate region (same climate)
+function isInIsrael(lat: number | null | undefined, lng: number | null | undefined): boolean {
+  if (typeof lat !== 'number' || typeof lng !== 'number') return true // unknown → keep current behavior
+  return lat >= 29.4 && lat <= 33.4 && lng >= 34.2 && lng <= 35.9
+}
+
+function checkAlerts(daily: any, baseThresholds: typeof THRESHOLDS, inIsrael: boolean): WeatherAlert[] {
+  // Outside Israel: real frost only (unless test mode thresholds are already looser)
+  const t = inIsrael ? baseThresholds : { ...baseThresholds, frost: Math.min(baseThresholds.frost, FROST_OUTSIDE_ISRAEL) }
   const alerts: WeatherAlert[] = []
   const dates = daily.time ?? []
   const maxT = daily.temperature_2m_max ?? []
@@ -42,28 +53,28 @@ function checkAlerts(daily: any, t: typeof THRESHOLDS): WeatherAlert[] {
     if (roundedMin <= t.frost) alerts.push({ type: 'frost', day: dates[i], value: roundedMin, unit: '°C' })
     if (roundedWind >= t.strong_wind) alerts.push({ type: 'strong_wind', day: dates[i], value: roundedWind, unit: 'km/h' })
     if (roundedRain >= t.heavy_rain) alerts.push({ type: 'heavy_rain', day: dates[i], value: roundedRain, unit: 'mm' })
-    // Dry east wind: direction 45-135° + low humidity
+    // Dry east wind (Sharkiya): direction 45-135° + low humidity — a local phenomenon, Israel only
     const dir = windDir[i] ?? 0
-    if (dir >= 45 && dir <= 135 && roundedHumidity <= t.dry_east_wind_humidity) {
+    if (inIsrael && dir >= 45 && dir <= 135 && roundedHumidity <= t.dry_east_wind_humidity) {
       alerts.push({ type: 'dry_east_wind', day: dates[i], value: roundedHumidity, unit: '% לחות' })
     }
-    // Haze/Sharav: very low humidity + high temp
+    // Very low humidity + high temp: "haze/sharav" in Israel, generic "hot, dry air" elsewhere
     if (roundedHumidity <= t.haze_humidity && roundedMax >= t.haze_temp) {
-      alerts.push({ type: 'haze', day: dates[i], value: roundedHumidity, unit: '% לחות' })
+      alerts.push({ type: inIsrael ? 'haze' : 'hot_dry', day: dates[i], value: roundedHumidity, unit: '% לחות' })
     }
   }
   return alerts
 }
 
 function alertEmoji(type: string): string {
-  const map: Record<string, string> = { extreme_heat: '🔥', heatwave: '☀️', frost: '🥶', strong_wind: '💨', heavy_rain: '🌧️', dry_east_wind: '🏜️', haze: '🌫️' }
+  const map: Record<string, string> = { extreme_heat: '🔥', heatwave: '☀️', frost: '🥶', strong_wind: '💨', heavy_rain: '🌧️', dry_east_wind: '🏜️', haze: '🌫️', hot_dry: '🌵' }
   return map[type] ?? '⚠️'
 }
 
 function alertTitle(type: string, lang: Lang): string {
   const map: Record<Lang, Record<string, string>> = {
-    he: { extreme_heat: 'התראת חמסין קיצוני!', heatwave: 'התראת חום', frost: 'התראת כפור!', strong_wind: 'רוחות חזקות', heavy_rain: 'גשם כבד צפוי', dry_east_wind: 'רוח מזרחית יבשה', haze: 'אובך ושרב' },
-    en: { extreme_heat: 'Extreme heat alert!', heatwave: 'Heat alert', frost: 'Frost alert!', strong_wind: 'Strong winds', heavy_rain: 'Heavy rain expected', dry_east_wind: 'Dry east wind', haze: 'Haze and dry heat' },
+    he: { extreme_heat: 'התראת חמסין קיצוני!', heatwave: 'התראת חום', frost: 'התראת כפור!', strong_wind: 'רוחות חזקות', heavy_rain: 'גשם כבד צפוי', dry_east_wind: 'רוח מזרחית יבשה', haze: 'אובך ושרב', hot_dry: 'אוויר חם ויבש' },
+    en: { extreme_heat: 'Extreme heat alert!', heatwave: 'Heat alert', frost: 'Frost alert!', strong_wind: 'Strong winds', heavy_rain: 'Heavy rain expected', dry_east_wind: 'Dry east wind', haze: 'Haze and dry heat', hot_dry: 'Hot, dry air' },
   }
   return map[lang][type] ?? (lang === 'en' ? 'Weather alert' : 'התראת מזג אוויר')
 }
@@ -124,7 +135,7 @@ serve(async (req) => {
         `https://api.open-meteo.com/v1/forecast?latitude=${user.trees_lat}&longitude=${user.trees_lng}&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_sum,relative_humidity_2m_mean&timezone=auto&forecast_days=3`
       )
       const weatherData = await weatherRes.json()
-      const alerts = checkAlerts(weatherData.daily, thresholds)
+      const alerts = checkAlerts(weatherData.daily, thresholds, isInIsrael(user.trees_lat, user.trees_lng))
 
       if (alerts.length === 0) continue
 
