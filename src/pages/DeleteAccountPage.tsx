@@ -23,7 +23,7 @@ const DeleteAccountPage: React.FC = () => {
             {he ? 'מחיקת חשבון ומידע – YUTAKA Bonsai Manager' : 'Account and data deletion – YUTAKA Bonsai Manager'}
           </h1>
           <p className="text-xs text-gray-500 mt-1">
-            {he ? 'האפליקציה YUTAKA מופעלת על ידי Shahar Funis.' : 'The YUTAKA app is operated by Shahar Funis.'}
+            {he ? 'האפליקציה YUTAKA מופעלת על ידי FUNIS DESIGN (Shahar Funis).' : 'The YUTAKA app is operated by FUNIS DESIGN (Shahar Funis).'}
           </p>
         </div>
 

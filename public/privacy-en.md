@@ -2,7 +2,7 @@
 
 **Last updated: December 2026**
 
-The YUTAKA app ("the app", "the service") is operated by **Shahar Funis**, sole proprietor (Osek Patur), Beit Arye, Israel ("we", "us"). We are the data controller. This policy explains what information we collect, why, who it is shared with, and how long it is kept.
+The YUTAKA app ("the app", "the service") is operated by **FUNIS DESIGN** (Shahar Funis, sole proprietor, Osek Patur), P.O. Box 299, Beit Arye, Israel ("we", "us"). We are the data controller. This policy explains what information we collect, why, who it is shared with, and how long it is kept.
 
 ## 1. Information We Collect
 
@@ -115,7 +115,7 @@ We will announce material changes in the app. The date of the last update appear
 
 ## 12. Contact
 
-- **Shahar Funis** (sole proprietor, Osek Patur)
-- Address: Beit Arye, Israel
+- **FUNIS DESIGN** (Shahar Funis, sole proprietor, Osek Patur)
+- Address: P.O. Box 299, Beit Arye, Israel
 - Email: shaharfu@gmail.com
 - WhatsApp: +972-50-7388838

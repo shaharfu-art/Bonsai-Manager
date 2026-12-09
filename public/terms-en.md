@@ -4,7 +4,7 @@
 
 ## 1. Who we are
 
-The YUTAKA app (the "App", the "Service") is operated by **Shahar Funis**, sole proprietor (Osek Patur), Beit Arye, Israel ("we", "us"). Contact: **shaharfu@gmail.com** · WhatsApp **+972-50-7388838**.
+The YUTAKA app (the "App", the "Service") is operated by **FUNIS DESIGN** (Shahar Funis, sole proprietor, Osek Patur), P.O. Box 299, Beit Arye, Israel ("we", "us"). Contact: **shaharfu@gmail.com** · WhatsApp **+972-50-7388838**.
 
 By creating an account or using the App, you agree to these terms. If you do not agree, please do not use the App.
 
