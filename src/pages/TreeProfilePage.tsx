@@ -328,6 +328,16 @@ const handleDelete = async () => {
 return
     setDeleting(true)
     try {
+      // Delete the tree's photo files from storage first. The photos rows are removed by
+      // ON DELETE CASCADE, but the files themselves are not, so they would be left behind.
+      const { data: treePhotos } = await supabase.from('photos').select('storage_path').eq('tree_id', id)
+      const paths = (treePhotos ?? []).map(p => p.storage_path as string).filter(Boolean)
+      if (paths.length > 0) {
+        const { error: storageError } = await supabase.storage.from('bonsai-photos').remove(paths)
+        // Don't block deleting the tree if file cleanup fails
+        if (storageError) console.warn('Photo file cleanup failed:', storageError.message)
+      }
+
       const { error: deleteError } = await supabase.from('trees').delete().eq('id', id)
       if (deleteError) throw deleteError
       navigate('/dashboard', { replace: true })
