@@ -2,7 +2,8 @@ import React from 'react'
 import { fmtIls, fmtUsd, type AiKind, type AiUsageSummary } from '../hooks/useAiUsage'
 
 const KIND_LABEL: Record<AiKind, { icon: string; he: string; en: string }> = {
-  mentor: { icon: '🧑‍🏫', he: 'יועץ AI', en: 'AI mentor' },
+  mentor: { icon: '🧑‍🏫', he: 'יועץ AI – שאלות', en: 'AI mentor – questions' },
+  mentor_overview: { icon: '📋', he: 'יועץ AI – סיכום אוטומטי', en: 'AI mentor – auto summary' },
   care_insight: { icon: '🌱', he: 'תובנות טיפול', en: 'Care insights' },
   weather: { icon: '🌦️', he: 'התראות מזג אוויר', en: 'Weather alerts' },
 }

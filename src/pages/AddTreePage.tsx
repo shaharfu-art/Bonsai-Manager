@@ -6,6 +6,8 @@ import { useTrees } from '../hooks/useTrees'
 import { useSpecies } from '../hooks/useSpecies'
 import { supabase } from '../lib/supabase-client'
 import type { Tree } from '../hooks/useTrees'
+import { usePlan, planErrorKind } from '../hooks/usePlan'
+import Paywall from '../components/Paywall'
 
 const STYLES = [
   'formal_upright',
@@ -100,6 +102,11 @@ return (
   
 const isOther = speciesId === 'other'
 
+  // Plan limit: block adding a new tree beyond the limit (edit mode is always allowed)
+  const { canAddTree, loading: planLoading } = usePlan()
+  const [showPaywall, setShowPaywall] = useState(false)
+  const blockedByPlan = !isEditMode && !planLoading && !canAddTree
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
@@ -138,6 +145,8 @@ return
         navigate(`/trees/${tree.id}`, { replace: true })
       }
     } catch (err: unknown) {
+      // Server-side plan limit (trigger) → show the upgrade screen instead of a raw error
+      if (planErrorKind(err) === 'trees') { setShowPaywall(true); return }
       setError(err instanceof Error ? err.message : t('common.error'))
     } finally {
       setSubmitting(false)
@@ -147,6 +156,9 @@ return
   
 return (
     <Layout>
+      {(blockedByPlan || showPaywall) && (
+        <Paywall reason="trees" onClose={() => { setShowPaywall(false); if (blockedByPlan) navigate(-1) }} />
+      )}
       <div className="max-w-2xl mx-auto" dir={isRtl ? 'rtl' : 'ltr'}>
         {/* Header */}
         <div className={`flex items-center gap-3 mb-6 ${isRtl ? 'flex-row-reverse' : ''}`}>

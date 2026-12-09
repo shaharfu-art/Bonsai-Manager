@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase-client'
 export const AI_PRICE_PER_M = { input: 0.30, output: 2.50 }
 export const ILS_PER_USD = 3.7 // rough, for display only
 
-export type AiKind = 'mentor' | 'care_insight' | 'weather'
+export type AiKind = 'mentor' | 'mentor_overview' | 'care_insight' | 'weather'
 
 export interface AiAgg {
   calls: number
@@ -66,7 +66,7 @@ export function useAiUsage(enabled: boolean) {
         const s: AiUsageSummary = {
           thisMonth: emptyAgg(),
           lastMonth: emptyAgg(),
-          byKind: { mentor: emptyAgg(), care_insight: emptyAgg(), weather: emptyAgg() },
+          byKind: { mentor: emptyAgg(), mentor_overview: emptyAgg(), care_insight: emptyAgg(), weather: emptyAgg() },
           byUser: new Map(),
           since: rows.length ? new Date(rows[0].created_at) : now,
         }

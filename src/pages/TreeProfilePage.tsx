@@ -17,6 +17,8 @@ import AiInsightsPanel from '../components/AiInsightsPanel'
 import ShareCard from '../components/ShareCard'
 import LightMeterTab from '../components/LightMeterTab'
 import { LikersList } from '../components/LikersPopup'
+import Paywall from '../components/Paywall'
+import { useTreeStatus } from '../hooks/usePlan'
 
 // ─── Three-dots menu ────────────────────────────────────────
 const MoreMenu: React.FC<{ onEdit?: () => void; onDelete: () => void; onRecurring?: () => void }> = ({ onDelete, onRecurring }) => {
@@ -255,6 +257,10 @@ const TreeProfilePage: React.FC = () => {
   const { getSpeciesById } = useSpecies()
   const { photos, setCoverPhoto, uploadPhoto } = usePhotos(id ?? '')
   const { user } = useAuth()
+  // Over the plan's tree limit → view only (server blocks new care logs / photos / reminders)
+  const { readOnly: readOnlyTrees } = useTreeStatus()
+  const isReadOnly = !!id && readOnlyTrees.has(id)
+  const [showPaywall, setShowPaywall] = useState(false)
 
   
 const [tree, setTree] = useState<Tree | null>(null)
@@ -406,6 +412,20 @@ return (
             <button onClick={() => setShowCoverPicker(true)} className="bg-black/30 hover:bg-black/50 text-white w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors">📷</button>
           </div>
         </div>
+
+        {isReadOnly && (
+          <div className="mx-4 mt-3 bg-gray-50 border border-gray-200 rounded-xl p-3 text-sm text-gray-700 flex items-center justify-between gap-2" dir={isRtl ? 'rtl' : 'ltr'}>
+            <span>
+              🔒 {isRtl
+                ? 'העץ הזה במצב צפייה בלבד, כי הוא מעבר למגבלת העצים בתוכנית שלך. ההיסטוריה והתמונות נשמרו, אבל אי אפשר להוסיף טיפולים ותמונות, ואין תזכורות.'
+                : "This tree is view-only because it's over your plan's tree limit. Its history and photos are kept, but you can't add care logs or photos, and there are no reminders."}
+            </span>
+            <button onClick={() => setShowPaywall(true)} className="text-xs font-semibold text-[#2d6a4f] underline flex-shrink-0">
+              {isRtl ? 'שדרג' : 'Upgrade'}
+            </button>
+          </div>
+        )}
+        {showPaywall && <Paywall reason="trees" onClose={() => setShowPaywall(false)} />}
 
         {/* Smart ID Card */}
         <SmartIDCard tree={tree} displaySpecies={displaySpecies} onSave={handleUpdateTree} onEdit={() => navigate('/trees/new', { state: { editTree: tree } })} onDelete={() => setShowDeleteDialog(true)} onRecurring={() => setShowRecurringSettings(true)} onShare={() => setShowShareCard(true)} socialSection={<TreeSocialSection treeId={id!} likesCount={tree.likes_count ?? 0} isRtl={isRtl} userId={user?.id ?? null} treeOwnerId={tree.user_id} />} />

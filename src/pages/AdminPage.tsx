@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase-client'
 import { calculateLevel } from '../lib/user-level'
 import { useAiUsage, fmtIls } from '../hooks/useAiUsage'
 import AiUsageCard from '../components/AiUsageCard'
+import AdminPlanDialog from '../components/AdminPlanDialog'
 
 // Parse user agent string to show OS icon
 function parseUserAgent(ua: string | null): string | null {
@@ -47,7 +48,9 @@ const navigate = useNavigate()
   
 const { isAdmin, loading: profileLoading } = useUserProfile()
   
-const { stats, users, loading, error, updateUserRole, updateUserLimits } = useAdminData()
+const { stats, users, loading, error, updateUserRole, updateUserLimits, grantPlan, setTrialEnd } = useAdminData()
+  // Plan / trial dialog (grant a plan without payment, set trial end)
+  const [planDialogUserId, setPlanDialogUserId] = useState<string | null>(null)
   
 const { onlineCount, onlineUsers } = useOnlineUsers()
   
@@ -319,6 +322,13 @@ return (
           </div>
         )}
 
+        {planDialogUserId && (() => {
+          const u = users.find(x => x.id === planDialogUserId)
+          return u ? (
+            <AdminPlanDialog user={u} isRtl={isRtl} onClose={() => setPlanDialogUserId(null)} grantPlan={grantPlan} setTrialEnd={setTrialEnd} />
+          ) : null
+        })()}
+
         {/* AI usage meter */}
         <AiUsageCard
           summary={aiUsage}
@@ -468,10 +478,21 @@ return (
                         {user.role}
                       </span>
                     </td>
-                    <td className="px-2.5 py-2">
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${user.plan === 'pro' ? 'bg-gray-800 text-white' : user.plan === 'premium' ? 'bg-green-100 text-green-700' : 'bg-gray-50 text-gray-400'}`}>
-                        {user.plan}
-                      </span>
+                    <td className="px-2.5 py-2 whitespace-nowrap">
+                      {(() => {
+                        const now = Date.now()
+                        const paid = (user.plan === 'premium' || user.plan === 'pro') && (!user.plan_expires_at || new Date(user.plan_expires_at).getTime() > now)
+                        const trialDays = user.trial_ends_at ? Math.ceil((new Date(user.trial_ends_at).getTime() - now) / 86_400_000) : 0
+                        const label = paid ? user.plan : trialDays > 0 ? `trial ${trialDays}d` : 'free'
+                        const cls = paid ? (user.plan === 'pro' ? 'bg-gray-800 text-white' : 'bg-green-100 text-green-700')
+                          : trialDays > 0 ? 'bg-amber-50 text-amber-700' : 'bg-gray-50 text-gray-400'
+                        return (
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${cls}`}
+                            title={paid ? `until ${user.plan_expires_at ? new Date(user.plan_expires_at).toLocaleDateString() : '∞'}${user.payment_provider ? ` · ${user.payment_provider}` : ''}` : ''}>
+                            {label}{paid && user.payment_provider === 'admin_grant' ? ' 🎁' : ''}
+                          </span>
+                        )
+                      })()}
                     </td>
                     <td className="px-2.5 py-2 text-xs">
                       {(() => {
@@ -519,6 +540,13 @@ return (
                           title="View trees"
                         >
                           🌳
+                        </button>
+                        <button
+                          onClick={() => setPlanDialogUserId(user.id)}
+                          className="text-[10px] text-amber-700 border border-amber-200 px-2 py-0.5 rounded hover:bg-amber-50"
+                          title="Plan & trial"
+                        >
+                          🎁
                         </button>
                         <button
                           onClick={() => navigate(`/admin/calendar/${user.id}`)}

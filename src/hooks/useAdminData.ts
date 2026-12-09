@@ -24,6 +24,9 @@ export interface AdminUser {
   last_seen_at: string | null
   last_user_agent: string | null
   plan: string
+  plan_expires_at: string | null
+  payment_provider: string | null
+  trial_ends_at: string | null
   role: string
   tree_count: number
   max_trees: number
@@ -147,6 +150,9 @@ export function useAdminData() {
         last_seen_at: (u.last_seen_at as string) ?? null,
         last_user_agent: (u.last_user_agent as string) ?? null,
         plan: (u.plan as string) ?? 'free',
+        plan_expires_at: (u.plan_expires_at as string) ?? null,
+        payment_provider: (u.payment_provider as string) ?? null,
+        trial_ends_at: (u.trial_ends_at as string) ?? null,
         role: (u.role as string) ?? 'user',
         tree_count: treeCountByUser[(u.id as string)] ?? 0,
         max_trees: (u.max_trees as number) ?? 100,
@@ -200,5 +206,27 @@ export function useAdminData() {
     return !error
   }
 
-  return { stats, users, loading, error, updateUserRole, updateUserLimits, refetch: fetchData }
+  /**
+   * Admin: grant a plan without payment (or revoke back to free).
+   * expiresAt = null → no end date. Marked payment_provider='admin_grant'.
+   */
+  const grantPlan = async (userId: string, plan: 'free' | 'premium' | 'pro', expiresAt: string | null) => {
+    const fields = plan === 'free'
+      ? { plan: 'free', plan_expires_at: null, payment_provider: null }
+      : { plan, plan_expires_at: expiresAt, payment_provider: 'admin_grant' }
+    const { error } = await supabase.from('user_profiles').update(fields).eq('id', userId)
+    if (!error) setUsers(prev => prev.map(u => u.id === userId ? { ...u, ...fields } : u))
+    return error?.message ?? null
+  }
+
+  /** Admin: set (extend or end) the user's free-trial end date */
+  const setTrialEnd = async (userId: string, trialEndsAt: string) => {
+    // Clearing the reminder lets the "trial ends in 3 days" push fire again for the new date
+    const { error } = await supabase.from('user_profiles')
+      .update({ trial_ends_at: trialEndsAt, trial_reminder_sent_at: null }).eq('id', userId)
+    if (!error) setUsers(prev => prev.map(u => u.id === userId ? { ...u, trial_ends_at: trialEndsAt } : u))
+    return error?.message ?? null
+  }
+
+  return { stats, users, loading, error, updateUserRole, updateUserLimits, grantPlan, setTrialEnd, refetch: fetchData }
 }

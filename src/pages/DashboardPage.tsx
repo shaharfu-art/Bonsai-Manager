@@ -8,6 +8,8 @@ import { useTrees } from '../hooks/useTrees'
 import { useSpecies } from '../hooks/useSpecies'
 import { supabase } from '../lib/supabase-client'
 import type { Tree } from '../hooks/useTrees'
+import { usePlan, useTreeStatus } from '../hooks/usePlan'
+import Paywall from '../components/Paywall'
 
 const TREATMENT_ICONS: Record<string, string> = {
   watering: '💧',
@@ -42,11 +44,13 @@ interface TreeCardProps {
   coverPhotoUrl?: string | null
   alertCount?: number
   commentsCount?: number
+  /** Over the plan's tree limit: kept and viewable, no reminders / new care logs */
+  readOnly?: boolean
   onClick: () => void
 }
 
 
-const TreeCard: React.FC<TreeCardProps> = ({ tree, speciesName, coverPhotoUrl, alertCount, commentsCount, onClick }) => {
+const TreeCard: React.FC<TreeCardProps> = ({ tree, speciesName, coverPhotoUrl, alertCount, commentsCount, readOnly, onClick }) => {
   const { t, i18n } = useTranslation()
   
 const isRtl = i18n.language === 'he'
@@ -62,8 +66,14 @@ const isRtl = i18n.language === 'he'
           {alertCount}
         </span>
       )}
+      {/* Read-only (over plan limit) */}
+      {readOnly && (
+        <span className="absolute top-2 left-2 z-10 bg-gray-900/70 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
+          🔒 {isRtl ? 'צפייה בלבד' : 'View only'}
+        </span>
+      )}
       {/* Cover image / placeholder */}
-      <div className="h-32 bg-gradient-to-br from-[#2d6a4f] to-[#52b788] flex items-center justify-center overflow-hidden flex-shrink-0">
+      <div className={`h-32 bg-gradient-to-br from-[#2d6a4f] to-[#52b788] flex items-center justify-center overflow-hidden flex-shrink-0 ${readOnly ? 'opacity-60 grayscale' : ''}`}>
         {coverPhotoUrl ? (
           <img src={coverPhotoUrl} alt={tree.custom_name} className="w-full h-full object-cover" />
         ) : (
@@ -174,6 +184,10 @@ const DashboardPage: React.FC = () => {
 const navigate = useNavigate()
   
 const { trees, loading, error } = useTrees()
+  // Plan: trial banner, read-only trees, add-tree limit
+  const { plan, trialDaysLeft, canAddTree } = usePlan()
+  const { readOnly: readOnlyTrees } = useTreeStatus()
+  const [showPaywall, setShowPaywall] = useState(false)
   
 const { getSpeciesById } = useSpecies()
   
@@ -441,6 +455,32 @@ return (
         {/* Install/Notifications/Location prompts */}
         <InstallPromptBanner />
 
+        {/* Plan banners: trial ending soon / trees beyond the free limit */}
+        {plan === 'trial' && trialDaysLeft <= 7 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-800 flex items-center justify-between gap-2" dir={isRtl ? 'rtl' : 'ltr'}>
+            <span>
+              🎁 {isRtl
+                ? `נשארו ${trialDaysLeft} ימים לתקופת הניסיון. אחר כך התוכנית החינמית כוללת 3 עצים פעילים.`
+                : `${trialDaysLeft} days left in your free trial. Afterwards the free plan includes 3 active trees.`}
+            </span>
+            <button onClick={() => setShowPaywall(true)} className="text-xs font-semibold text-amber-900 underline flex-shrink-0">
+              {isRtl ? 'שדרג' : 'Upgrade'}
+            </button>
+          </div>
+        )}
+        {readOnlyTrees.size > 0 && (
+          <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 text-sm text-gray-700 flex items-center justify-between gap-2" dir={isRtl ? 'rtl' : 'ltr'}>
+            <span>
+              🔒 {isRtl
+                ? `${readOnlyTrees.size} עצים במצב צפייה בלבד (מעבר למגבלת התוכנית). הם נשמרו, ללא תזכורות וטיפולים חדשים.`
+                : `${readOnlyTrees.size} trees are view-only (over your plan's limit). They're kept, without reminders or new care logs.`}
+            </span>
+            <button onClick={() => setShowPaywall(true)} className="text-xs font-semibold text-[#2d6a4f] underline flex-shrink-0">
+              {isRtl ? 'שדרג' : 'Upgrade'}
+            </button>
+          </div>
+        )}
+
         {/* Stats bar */}
         <div className="grid grid-cols-2 gap-4">
           <div className="bg-white rounded-xl shadow p-4 text-center">
@@ -648,6 +688,7 @@ return (
                 coverPhotoUrl={coverPhotos[tree.id]}
                 alertCount={alertCountMap[tree.id]}
                 commentsCount={commentsCountMap[tree.id]}
+                readOnly={readOnlyTrees.has(tree.id)}
                 onClick={() => navigate(`/trees/${tree.id}`)}
               />
             ))}
@@ -670,9 +711,11 @@ return (
           </div>
         )}
 
-        {/* FAB - Add new tree */}
+        {showPaywall && <Paywall reason="trees" onClose={() => setShowPaywall(false)} />}
+
+        {/* FAB - Add new tree (opens the upgrade screen when the plan's tree limit is reached) */}
         <button
-          onClick={() => navigate('/trees/new')}
+          onClick={() => (canAddTree ? navigate('/trees/new') : setShowPaywall(true))}
           className="fixed bottom-6 right-6 w-14 h-14 bg-[#2d6a4f] hover:bg-[#245a42] text-white rounded-full shadow-lg flex items-center justify-center text-2xl transition-colors z-50"
           aria-label={t('nav.addTree')}
           title={t('nav.addTree')}

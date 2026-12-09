@@ -1,6 +1,8 @@
 import React, { useState, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase-client'
+import { usePlan } from '../hooks/usePlan'
+import Paywall from './Paywall'
 
 interface AiInsightsPanelProps {
   treeId: string
@@ -9,6 +11,9 @@ interface AiInsightsPanelProps {
 
 const AiInsightsPanel: React.FC<AiInsightsPanelProps> = ({ treeId }) => {
   const { t, i18n } = useTranslation()
+  // Free plan: 2 mentor questions/day (enforced in ai-insights)
+  const { plan, mentorQuestionsLeft, refresh: refreshPlan } = usePlan()
+  const [showPaywall, setShowPaywall] = useState(false)
   
 const [open, setOpen] = useState(false)
   
@@ -131,6 +136,12 @@ const response = await fetch(`${url}/functions/v1/ai-insights`, {
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}))
+        // Free plan: daily mentor question limit reached → show the upgrade screen
+        if (errData.error === 'AI_LIMIT_REACHED') {
+          setChatHistory(prev => (prev[prev.length - 1]?.role === 'user' ? prev.slice(0, -1) : prev))
+          setShowPaywall(true)
+          return
+        }
         throw new Error(errData.error || `Error ${response.status}`)
       }
 
@@ -146,6 +157,7 @@ const data = await response.json()
 return [...prev, { role: 'user', text: userQuestion }, { role: 'ai', text: data.insights }]
         })
         scrollToBottom()
+        refreshPlan() // update "questions left today"
       } else {
         setInsights(data.insights)
         setCacheInsights(data.insights)
@@ -352,7 +364,15 @@ type="file"
               {loading ? '...' : '→'}
             </button>
           </div>
+          {plan === 'free' && (
+            <p className="text-[11px] text-gray-400 mt-1.5" dir={i18n.language === 'he' ? 'rtl' : 'ltr'}>
+              {i18n.language === 'he'
+                ? `נשארו ${mentorQuestionsLeft} שאלות היום בתוכנית החינמית`
+                : `${mentorQuestionsLeft} questions left today on the free plan`}
+            </p>
+          )}
         </div>
+        {showPaywall && <Paywall reason="ai" onClose={() => setShowPaywall(false)} />}
       </div>
     </div>
   )

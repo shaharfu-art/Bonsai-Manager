@@ -126,7 +126,7 @@ return (
 // Subscription / Plan section
 const SubscriptionSection: React.FC<{ isRtl: boolean }> = ({ isRtl }) => {
   const { user } = useAuth()
-  const { plan, maxTrees, planExpiresAt, loading } = usePlan()
+  const { plan, maxTrees, planExpiresAt, loading, trialDaysLeft, treeCount, mentorQuestionsLeft } = usePlan()
   const isTWA = 'getDigitalGoodsService' in window
 
   if (loading) {
@@ -138,9 +138,9 @@ const SubscriptionSection: React.FC<{ isRtl: boolean }> = ({ isRtl }) => {
     )
   }
 
-  const planLabel = plan === 'pro' ? 'Pro' : plan === 'premium' ? 'Premium' : 'Free'
-  const planColor = plan === 'pro' ? 'text-gray-800 bg-gray-100' : plan === 'premium' ? 'text-[#2d6a4f] bg-green-50' : 'text-gray-600 bg-gray-100'
-  const planIcon = plan === 'pro' ? '🚀' : plan === 'premium' ? '⭐' : '🌱'
+  const planLabel = plan === 'pro' ? 'Pro' : plan === 'premium' ? 'Premium' : plan === 'trial' ? (isRtl ? 'תקופת ניסיון' : 'Free trial') : 'Free'
+  const planColor = plan === 'pro' ? 'text-gray-800 bg-gray-100' : plan === 'premium' ? 'text-[#2d6a4f] bg-green-50' : plan === 'trial' ? 'text-amber-700 bg-amber-50' : 'text-gray-600 bg-gray-100'
+  const planIcon = plan === 'pro' ? '🚀' : plan === 'premium' ? '⭐' : plan === 'trial' ? '🎁' : '🌱'
 
   return (
     <section className="bg-white rounded-2xl shadow p-5">
@@ -162,14 +162,34 @@ const SubscriptionSection: React.FC<{ isRtl: boolean }> = ({ isRtl }) => {
 
       {/* Plan details */}
       <div className="space-y-2 mb-4">
+        {plan === 'trial' && (
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-gray-600">{isRtl ? 'ימים שנשארו בניסיון' : 'Trial days left'}</span>
+            <span className="font-medium text-amber-700">{trialDaysLeft}</span>
+          </div>
+        )}
         <div className="flex items-center justify-between text-sm">
-          <span className="text-gray-600">{isRtl ? 'מגבלת עצים' : 'Tree limit'}</span>
-          <span className="font-medium text-gray-800">{maxTrees === 9999 ? '∞' : maxTrees}</span>
+          <span className="text-gray-600">{isRtl ? 'עצים פעילים' : 'Active trees'}</span>
+          <span className="font-medium text-gray-800">{Math.min(treeCount, maxTrees)} / {maxTrees === 9999 ? '∞' : maxTrees}</span>
         </div>
+        {plan === 'free' && (
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-gray-600">{isRtl ? 'שאלות ליועץ שנשארו היום' : 'Mentor questions left today'}</span>
+            <span className="font-medium text-gray-800">{mentorQuestionsLeft}</span>
+          </div>
+        )}
       </div>
 
+      {plan === 'trial' && (
+        <p className="text-xs text-gray-500 mb-3">
+          {isRtl
+            ? 'בתקופת הניסיון הכול פתוח. בסיומה התוכנית החינמית כוללת 3 עצים פעילים ו-2 שאלות ליועץ ביום. עצים נוספים יישמרו לצפייה.'
+            : 'Everything is unlocked during the trial. Afterwards the free plan includes 3 active trees and 2 mentor questions a day. Extra trees stay viewable.'}
+        </p>
+      )}
+
       {/* Upgrade info */}
-      {plan === 'free' && (
+      {(plan === 'free' || plan === 'trial') && (
         <p className="text-xs text-gray-500 text-center">
           {isTWA
             ? (isRtl ? '⭐ שדרג לPremium כדי להוסיף עוד עצים ולקבל AI ללא הגבלה' : '⭐ Upgrade to Premium for more trees and unlimited AI')
@@ -206,7 +226,6 @@ const InstallAppButton: React.FC<{ isRtl: boolean }> = ({ isRtl }) => {
 
   if (isStandalone) return null
 
-  return (
     <section className="bg-white rounded-2xl shadow p-5">
       <h2 className="text-base font-semibold text-gray-800 mb-2">
         {isRtl ? '📲 התקנת האפליקציה' : '📲 Install App'}
