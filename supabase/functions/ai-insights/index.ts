@@ -10,6 +10,7 @@ import { logAiUsage } from '../_shared/ai-usage.ts'
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY')!
+const FREE_MENTOR_QUESTIONS_PER_DAY = 2
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,6 +35,19 @@ serve(async (req) => {
 
     const { tree_id, language, question, image, weather } = await req.json()
     if (!tree_id) return new Response(JSON.stringify({ error: 'Missing tree_id' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+
+    // Free plan (after the trial): max FREE_MENTOR_QUESTIONS_PER_DAY questions/day. The auto overview doesn't count.
+    if (question) {
+      const [{ data: plan }, { data: usedToday }] = await Promise.all([
+        supabase.rpc('effective_plan', { p_user: user.id }),
+        supabase.rpc('mentor_questions_today', { p_user: user.id }),
+      ])
+      if (plan === 'free' && Number(usedToday ?? 0) >= FREE_MENTOR_QUESTIONS_PER_DAY) {
+        return new Response(JSON.stringify({ error: 'AI_LIMIT_REACHED', limit: FREE_MENTOR_QUESTIONS_PER_DAY }), {
+          status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+    }
 
     // Fetch tree
     const { data: tree } = await supabase.from('trees').select('*').eq('id', tree_id).eq('user_id', user.id).single()
@@ -146,7 +160,8 @@ Keep it concise (max 300 words), practical, with emoji.`
       contents,
     })
 
-    await logAiUsage(supabase, { userId: user.id, kind: 'mentor', model: 'gemini-2.5-flash', hasImage: !!(image && question), usage: response.usageMetadata })
+    // 'mentor' = a user question (counts toward the free daily limit); 'mentor_overview' = the auto summary
+    await logAiUsage(supabase, { userId: user.id, kind: question ? 'mentor' : 'mentor_overview', model: 'gemini-2.5-flash', hasImage: !!(image && question), usage: response.usageMetadata })
 
     const aiText = response.text ?? 'No response'
 

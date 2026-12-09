@@ -1,7 +1,7 @@
 // Shared helper: records token usage of every Gemini call in ai_usage.
 // Numbers only (no prompt/answer content). Never throws.
 
-export type AiUsageKind = 'mentor' | 'care_insight' | 'weather'
+export type AiUsageKind = 'mentor' | 'mentor_overview' | 'care_insight' | 'weather'
 
 interface LogAiUsageArgs {
   userId: string | null

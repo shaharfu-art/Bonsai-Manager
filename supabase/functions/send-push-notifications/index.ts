@@ -35,6 +35,14 @@ serve(async (req) => {
   const { error: aiCleanupErr } = await supabase.rpc('cleanup_ai_usage')
   if (aiCleanupErr) console.warn('cleanup_ai_usage failed:', aiCleanupErr.message)
 
+  // Trial ending soon: one push 3 days before the end (independent of treatment reminders)
+  let trialReminders = 0
+  try {
+    trialReminders = await sendTrialReminders(supabase)
+  } catch (e) {
+    console.warn('Trial reminders failed:', e)
+  }
+
   try {
     // 1. Get all alert configs
     const { data: allConfigs, error: configErr } = await supabase
@@ -44,7 +52,7 @@ serve(async (req) => {
 
     if (configErr) throw configErr
     if (!allConfigs || allConfigs.length === 0) {
-      return new Response(JSON.stringify({ sent: 0, message: 'No alert configs' }), {
+      return new Response(JSON.stringify({ sent: 0, trialReminders, message: 'No alert configs' }), {
         headers: { 'Content-Type': 'application/json' },
       })
     }
@@ -61,8 +69,18 @@ serve(async (req) => {
       const h = localHour(tzMap.get(c.user_id))
       return h >= SEND_FROM_HOUR && h < SEND_UNTIL_HOUR
     })
+    // No reminders for read-only trees (beyond the plan's tree limit after the trial)
+    const configTreeIds = [...new Set(configs.map(c => c.tree_id))]
+    const { data: statusRows } = configTreeIds.length
+      ? await supabase.from('tree_status').select('tree_id, is_active').in('tree_id', configTreeIds)
+      : { data: [] as Array<{ tree_id: string; is_active: boolean }> }
+    const activeTree = new Map((statusRows ?? []).map(r => [r.tree_id, r.is_active]))
+    for (let i = configs.length - 1; i >= 0; i--) {
+      if (activeTree.get(configs[i].tree_id) === false) configs.splice(i, 1)
+    }
+
     if (configs.length === 0) {
-      return new Response(JSON.stringify({ sent: 0, message: 'No users in local send window (or reminders turned off)' }), {
+      return new Response(JSON.stringify({ sent: 0, trialReminders, message: 'No users in local send window (or reminders turned off)' }), {
         headers: { 'Content-Type': 'application/json' },
       })
     }
@@ -254,7 +272,7 @@ serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ sent: sentCount, total: notifications.length }), {
+    return new Response(JSON.stringify({ sent: sentCount, total: notifications.length, trialReminders }), {
       headers: { 'Content-Type': 'application/json' },
     })
   } catch (err) {
@@ -265,6 +283,65 @@ serve(async (req) => {
     })
   }
 })
+
+// ── Trial ending reminder ──────────────────────────────────
+// Users whose trial ends in 2–3 days, not yet reminded, without an active paid plan,
+// handled during their local send window. Marked as reminded even without a push subscription.
+async function sendTrialReminders(supabase: any): Promise<number> {
+  const now = Date.now()
+  const from = new Date(now + 2 * 24 * 3600 * 1000).toISOString()
+  const to = new Date(now + 3 * 24 * 3600 * 1000).toISOString()
+  const { data: users } = await supabase
+    .from('user_profiles')
+    .select('id, timezone, plan, plan_expires_at')
+    .is('trial_reminder_sent_at', null)
+    .gte('trial_ends_at', from)
+    .lte('trial_ends_at', to)
+  const due = (users ?? []).filter((u: any) => {
+    const paid = (u.plan === 'premium' || u.plan === 'pro') && (!u.plan_expires_at || new Date(u.plan_expires_at).getTime() > now)
+    const h = localHour(u.timezone)
+    return !paid && h >= SEND_FROM_HOUR && h < SEND_UNTIL_HOUR
+  })
+  if (due.length === 0) return 0
+
+  const ids = due.map((u: any) => u.id)
+  const [langs, { data: subs }, { data: trees }] = await Promise.all([
+    getUserLanguages(supabase, ids),
+    supabase.from('push_subscriptions').select('id, user_id, endpoint, p256dh, auth').in('user_id', ids),
+    supabase.from('trees').select('user_id').in('user_id', ids),
+  ])
+  const treeCount = new Map<string, number>()
+  for (const t of trees ?? []) treeCount.set(t.user_id, (treeCount.get(t.user_id) ?? 0) + 1)
+
+  let sent = 0
+  for (const userId of ids) {
+    const lang = langs.get(userId) ?? 'he'
+    const many = (treeCount.get(userId) ?? 0) > 3
+    const payload = JSON.stringify({
+      title: lang === 'en' ? '🌳 Your free trial ends in 3 days' : '🌳 תקופת הניסיון שלך מסתיימת בעוד 3 ימים',
+      body: many
+        ? (lang === 'en'
+            ? 'After that, the free plan keeps 3 trees active. Upgrade to keep all your trees active.'
+            : 'אחר כך התוכנית החינמית כוללת 3 עצים פעילים. שדרג כדי לשמור על כל העצים פעילים.')
+        : (lang === 'en'
+            ? 'After that, the free plan includes up to 3 trees and 2 AI questions a day.'
+            : 'אחר כך התוכנית החינמית כוללת עד 3 עצים ו-2 שאלות AI ביום.'),
+      icon: '/pwa-192x192.png',
+      url: '/settings',
+    })
+    for (const sub of (subs ?? []).filter((s: any) => s.user_id === userId)) {
+      try {
+        const res = await sendWebPush({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
+        await logPush(supabase, { userId, subscriptionId: sub.id, type: 'trial_reminder', payload, statusCode: res.status })
+        if (res.ok) sent++
+      } catch (err) {
+        await logPush(supabase, { userId, subscriptionId: sub.id, type: 'trial_reminder', payload, error: err })
+      }
+    }
+    await supabase.from('user_profiles').update({ trial_reminder_sent_at: new Date().toISOString() }).eq('id', userId)
+  }
+  return sent
+}
 
 // Minimal Web Push sender using Deno crypto APIs
 async function sendWebPush(

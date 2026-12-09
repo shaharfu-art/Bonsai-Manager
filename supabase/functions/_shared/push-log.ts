@@ -9,6 +9,7 @@ export type PushLogType =
   | 'community_share'
   | 'test'
   | 'admin_alert'
+  | 'trial_reminder'
 
 interface LogPushArgs {
   userId: string
