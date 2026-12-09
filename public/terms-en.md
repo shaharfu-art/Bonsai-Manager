@@ -1,80 +1,67 @@
-# Terms of Service - YUTAKA Tree Manager
+# Terms of Service – YUTAKA Bonsai Manager
 
-**Last updated: July 2026**
+**Last updated: December 2026**
 
-## 1. General
+## 1. Who we are
 
-1.1 The YUTAKA Tree Manager application (the "App") is operated and managed by YUTAKA (the "Company").
+The YUTAKA app (the "App", the "Service") is operated by **Shahar Funis**, sole proprietor (Osek Patur), Beit Arye, Israel ("we", "us"). Contact: **shaharfu@gmail.com** · WhatsApp **+972-50-7388838**.
 
-1.2 By using the App, you agree to these terms. If you do not agree, please refrain from using the App.
+By creating an account or using the App, you agree to these terms. If you do not agree, please do not use the App.
 
-1.3 The Company reserves the right to modify these terms at any time. Material changes will be communicated to users via in-app notification.
+## 2. Who can use the App
 
-## 2. The Service
+You must be **at least 16 years old** to use the App.
 
-2.1 The App provides tools for managing a bonsai tree collection, including treatment logging, photos, reminders, and weather information.
+## 3. The Service
 
-2.2 The service is provided **"AS IS"** without any representations or warranties, express or implied.
+- The App helps you manage a bonsai collection: trees, photos, care logs, reminders and calendar, weather alerts, light measurements, an AI mentor and a community.
+- **AI recommendations are general information only.** They can be wrong and do not replace advice from a professional. You decide how to care for your trees.
+- Weather alerts rely on third-party forecasts and may be inaccurate or late.
+- We may add, change or remove features. We will try to give notice before removing a feature that is part of a paid plan.
 
-2.3 The App includes an AI tool ("The Doctor") that provides general recommendations. **AI recommendations are for informational purposes only and do not replace professional advice from a certified botanist or gardener.**
+## 4. Your account
 
-## 3. Limitation of Liability
+- Keep your sign-in details secure. You are responsible for activity on your account.
+- You can request deletion of your account at any time: Settings → Request account deletion, or **yutakabonsai.com/delete-account**.
 
-3.1 The Company is **not responsible** for any direct, indirect, incidental, or consequential damages arising from use of the App, including but not limited to:
-- Damage to plants or trees
-- Loss of data
-- Financial loss
-- Damage resulting from incorrect AI recommendations
-- Damage resulting from inaccurate weather data
+## 5. Plans, payments and cancellation
 
-3.2 The user agrees that use of the App is at their sole risk.
+- The App has a free plan and paid plans (Premium, Pro). Plan contents and prices are shown in the App before you buy.
+- **Paid plans are purchased and billed through Google Play** and renew automatically until cancelled.
+- **Cancel anytime** in Google Play → Subscriptions. The plan stays active until the end of the paid period.
+- **Price changes** are announced in advance, following Google Play's rules for subscription price changes.
+- **Refunds** are handled under Google Play's refund policy, without affecting your statutory rights.
+- **Consumers in the EU, EEA and UK** have a statutory right to withdraw from a purchase within 14 days. To exercise it, request a refund in Google Play or email us. If you ask for the paid plan to start immediately, the amount refunded may reflect the period already used, as permitted by law.
 
-3.3 In any event, the Company's liability shall not exceed the amount paid by the user for the service in the preceding 12 months.
+## 6. Your content
 
-## 4. Subscriptions and Payments
+- You own the content you upload (photos, texts, tree data).
+- You give us a licence to store, process and display it **only to provide the Service**, including showing content you chose to share with friends or make public.
+- You are responsible for your content. Do not upload content that is illegal, infringes others' rights, or is offensive.
+- We may remove content or suspend accounts that break these terms.
 
-4.1 The App offers a free plan and a paid plan (Premium).
+## 7. Acceptable use
 
-4.2 **The Company reserves the right to change subscription prices at any time.** Price changes will take effect in the next billing period. Users will be notified of price changes at least 14 days in advance.
+Do not use the App for illegal purposes, try to access other accounts, disrupt the Service, scrape it, or overload it.
 
-4.3 Cancellation is possible at any time. After cancellation, the subscription remains active until the end of the current billing period.
+## 8. Liability
 
-4.4 The Company may change the content and features included in each plan.
+- The Service is provided **"as is"**. We do our best to keep it working and accurate, but we do not guarantee it will always be available, error-free, or that recommendations and alerts are correct.
+- To the extent permitted by law, we are not liable for damage to plants, loss of data, or indirect damages, and our total liability is limited to the amount you paid for the Service in the 12 months before the claim.
+- **Nothing in these terms limits liability that cannot be limited by law**, including for intent, gross negligence, or personal injury, or the mandatory rights of consumers.
 
-## 5. User Content
+## 9. Ending the Service
 
-5.1 The user is responsible for all content uploaded to the App (photos, text, data).
+We may discontinue the Service with at least 30 days' notice in the App. If a paid plan is affected, you will be refunded for the unused period.
 
-5.2 The user grants the Company a license to store and display the content within the service.
+## 10. Privacy
 
-5.3 The Company will not use user content for other purposes without explicit consent.
+How we handle personal data is described in the **Privacy Policy** at yutakabonsai.com/privacy.
 
-## 6. Privacy
+## 11. Changes to these terms
 
-6.1 Collection and use of personal information is subject to the Privacy Policy detailed separately.
+We may update these terms. We will announce material changes in the App. Continuing to use the App after changes take effect means you accept them.
 
-6.2 The App collects: email address, geographic location (with permission), photos, and usage data.
+## 12. Governing law
 
-## 7. Prohibited Use
-
-7.1 Use of the App for illegal purposes is prohibited.
-
-7.2 Attempting to hack, access other accounts, or disrupt the service is prohibited.
-
-7.3 The Company may suspend or terminate an account for violation of these terms.
-
-## 8. Service Availability
-
-8.1 The Company does not guarantee continuous availability of the service.
-
-8.2 The Company may discontinue the service at any time, subject to 30 days advance notice.
-
-## 9. Governing Law and Jurisdiction
-
-9.1 These terms are governed by Israeli law.
-
-9.2 Exclusive jurisdiction is granted to the courts in Israel.
-
----
-
-*For questions contact via WhatsApp: +972-50-7388838*
+These terms are governed by Israeli law, and the courts in Israel have jurisdiction. **If you are a consumer in the EU, EEA or UK, you also keep the protection of the mandatory laws of your country and may bring a claim in the courts of your country.**
