@@ -226,6 +226,31 @@ const InstallAppButton: React.FC<{ isRtl: boolean }> = ({ isRtl }) => {
 
   if (isStandalone) return null
 
+  // Android installs only through Google Play
+  if (/Android/i.test(navigator.userAgent)) {
+    return (
+      <section className="bg-white rounded-2xl shadow p-5">
+        <h2 className="text-base font-semibold text-gray-800 mb-2">
+          {isRtl ? '📲 התקנת האפליקציה' : '📲 Install App'}
+        </h2>
+        <p className="text-xs text-gray-500 mb-3">
+          {isRtl
+            ? 'התקן את האפליקציה מחנות Google Play לחוויה מלאה והתראות.'
+            : 'Install the app from Google Play for the full experience and notifications.'}
+        </p>
+        <a
+          href="https://play.google.com/store/apps/details?id=com.yutakabonsai.twa"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block w-full text-center bg-[#2d6a4f] hover:bg-[#245a42] text-white font-medium py-2.5 rounded-xl transition-colors text-sm"
+        >
+          {isRtl ? '▶ פתח ב-Google Play' : '▶ Open in Google Play'}
+        </a>
+      </section>
+    )
+  }
+
+  return (
     <section className="bg-white rounded-2xl shadow p-5">
       <h2 className="text-base font-semibold text-gray-800 mb-2">
         {isRtl ? '📲 התקנת האפליקציה' : '📲 Install App'}
