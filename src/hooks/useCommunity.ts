@@ -188,13 +188,12 @@ export function useCommunityFeed(mode: 'explore' | 'following' = 'explore') {
 
     if (post.liked_by_me) {
       // Unlike
+      // likes_count is kept in sync by a DB trigger on community_likes
       await supabase.from('community_likes').delete().eq('post_id', postId).eq('user_id', user.id)
-      await supabase.from('community_posts').update({ likes_count: Math.max(0, post.likes_count - 1) }).eq('id', postId)
       setPosts(prev => prev.map(p => p.id === postId ? { ...p, liked_by_me: false, likes_count: Math.max(0, p.likes_count - 1) } : p))
     } else {
       // Like
       await supabase.from('community_likes').insert({ post_id: postId, user_id: user.id })
-      await supabase.from('community_posts').update({ likes_count: post.likes_count + 1 }).eq('id', postId)
       setPosts(prev => prev.map(p => p.id === postId ? { ...p, liked_by_me: true, likes_count: p.likes_count + 1 } : p))
     }
   }
@@ -380,13 +379,12 @@ export function useComments(postId: string) {
 
     if (comment.liked_by_me) {
       // Unlike
+      // likes_count is kept in sync by a DB trigger on community_comment_likes
       await supabase.from('community_comment_likes').delete().eq('comment_id', commentId).eq('user_id', user.id)
-      await supabase.from('community_comments').update({ likes_count: Math.max(0, comment.likes_count - 1) }).eq('id', commentId)
       setComments(prev => prev.map(c => c.id === commentId ? { ...c, liked_by_me: false, likes_count: Math.max(0, c.likes_count - 1) } : c))
     } else {
       // Like
       await supabase.from('community_comment_likes').insert({ comment_id: commentId, user_id: user.id })
-      await supabase.from('community_comments').update({ likes_count: comment.likes_count + 1 }).eq('id', commentId)
       setComments(prev => prev.map(c => c.id === commentId ? { ...c, liked_by_me: true, likes_count: c.likes_count + 1 } : c))
     }
   }

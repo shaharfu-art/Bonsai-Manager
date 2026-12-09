@@ -48,7 +48,7 @@ const navigate = useNavigate()
   
 const { isAdmin, loading: profileLoading } = useUserProfile()
   
-const { stats, users, loading, error, updateUserRole, updateUserLimits, grantPlan, setTrialEnd } = useAdminData()
+const { stats, users, loading, error, updateUserRole, grantPlan, setTrialEnd } = useAdminData()
   // Plan / trial dialog (grant a plan without payment, set trial end)
   const [planDialogUserId, setPlanDialogUserId] = useState<string | null>(null)
   
@@ -56,10 +56,7 @@ const { onlineCount, onlineUsers } = useOnlineUsers()
   
 const { species } = useSpecies()
   
-const [editingUser, setEditingUser] = useState<string | null>(null)
-  
-const [editMaxTrees, setEditMaxTrees] = useState(100)
-  
+
 const [editingSpecies, setEditingSpecies] = useState<string | null>(null)
   
 const [editSpeciesHe, setEditSpeciesHe] = useState('')
@@ -500,7 +497,7 @@ return (
                         return <span title={lvl.nameEn}>{lvl.icon} {lvl.name}</span>
                       })()}
                     </td>
-                    <td className="px-2.5 py-2 text-xs text-gray-700">{user.tree_count}/{user.max_trees}</td>
+                    <td className="px-2.5 py-2 text-xs text-gray-700">{user.tree_count}</td>
                     <td className="px-2.5 py-2 text-xs text-gray-700">{user.friends_count}</td>
                     <td className="px-2.5 py-2 text-xs text-gray-500">{user.trees_city || '—'}</td>
                     <td className="px-2.5 py-2 text-xs text-gray-500">{new Date(user.created_at).toLocaleDateString()}</td>
@@ -568,12 +565,6 @@ return (
                           title="View photos"
                         >
                           📷
-                        </button>
-                        <button
-                          onClick={() => { setEditingUser(user.id); setEditMaxTrees(user.max_trees) }}
-                          className="text-[10px] text-gray-500 border border-gray-200 px-2 py-0.5 rounded hover:bg-gray-100"
-                        >
-                          ✏️
                         </button>
                         <button
                           onClick={() => updateUserRole(user.id, user.role === 'admin' ? 'user' : 'admin')}
@@ -753,36 +744,6 @@ return (
         </div>
       )}
 
-      {/* Edit user limits modal */}
-      {editingUser && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4" onClick={() => setEditingUser(null)}>
-          <div className="bg-white rounded-2xl shadow-xl p-5 w-full max-w-xs" onClick={e => e.stopPropagation()}>
-            <h3 className="text-sm font-semibold text-gray-800 mb-3">✏️ Edit Tree Limit</h3>
-            <div className="flex items-center gap-2 mb-4">
-              <label className="text-xs text-gray-500">Max trees:</label>
-              <input
-                type="number"
-                value={editMaxTrees}
-                onChange={e => setEditMaxTrees(Number(e.target.value))}
-                className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm w-20 focus:outline-none focus:ring-1 focus:ring-[#52b788]"
-                min={1}
-                max={9999}
-              />
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={async () => { await updateUserLimits(editingUser, editMaxTrees); setEditingUser(null) }}
-                className="flex-1 bg-[#2d6a4f] text-white text-xs font-medium py-2 rounded-lg hover:bg-[#245a42]"
-              >
-                Save
-              </button>
-              <button onClick={() => setEditingUser(null)} className="flex-1 border border-gray-300 text-gray-600 text-xs py-2 rounded-lg hover:bg-gray-50">
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </Layout>
   )
 }
