@@ -58,25 +58,26 @@ const AvatarPicker: React.FC<AvatarPickerProps> = ({ currentAvatarUrl, onUpdate,
 
     try {
       const compressed = await compressImage(file)
+      // Public "avatars" bucket → permanent URL (tree photos stay in the private bucket)
       const path = `${user.id}/avatar.jpg`
       const { error: uploadErr } = await supabase.storage
-        .from('bonsai-photos')
-        .upload(path, compressed, { upsert: true })
+        .from('avatars')
+        .upload(path, compressed, { upsert: true, contentType: 'image/jpeg', cacheControl: '3600' })
 
       if (uploadErr) throw uploadErr
 
-      const { data: signed } = await supabase.storage
-        .from('bonsai-photos')
-        .createSignedUrl(path, 365 * 24 * 60 * 60)
+      const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path)
+      if (!pub?.publicUrl) throw new Error('Failed to get URL')
+      // Version suffix so the new picture shows right away instead of a cached old one
+      const avatarUrl = `${pub.publicUrl}?v=${Date.now()}`
 
-      if (!signed?.signedUrl) throw new Error('Failed to get URL')
-
-      await supabase
+      const { error: updateErr } = await supabase
         .from('user_profiles')
-        .update({ avatar_url: signed.signedUrl })
+        .update({ avatar_url: avatarUrl })
         .eq('id', user.id)
+      if (updateErr) throw updateErr
 
-      onUpdate(signed.signedUrl)
+      onUpdate(avatarUrl)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed')
