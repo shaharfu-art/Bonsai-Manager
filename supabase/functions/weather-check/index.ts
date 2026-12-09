@@ -5,6 +5,7 @@ import { normalizeLang, type Lang } from '../_shared/lang.ts'
 import { isQuietHours, safeTz } from '../_shared/time.ts'
 import { isPrefEnabled, weatherPrefKey } from '../_shared/prefs.ts'
 import { logAiUsage } from '../_shared/ai-usage.ts'
+import { runTracked } from '../_shared/job-run.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -85,7 +86,9 @@ function alertUnit(unit: string, lang: Lang): string {
   return lang === 'en' && unit === '% לחות' ? '% humidity' : unit
 }
 
-serve(async (req) => {
+serve((req) => runTracked('weather', req, handle))
+
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders })
 
   try {
@@ -241,4 +244,4 @@ serve(async (req) => {
   } catch (err) {
     return new Response(JSON.stringify({ error: (err as Error).message }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
   }
-})
+}

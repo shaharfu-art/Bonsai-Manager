@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase-client'
 import { calculateLevel } from '../lib/user-level'
 import { useAiUsage, fmtIls } from '../hooks/useAiUsage'
 import AiUsageCard from '../components/AiUsageCard'
+import JobsStatusCard from '../components/JobsStatusCard'
 import AdminPlanDialog from '../components/AdminPlanDialog'
 
 // Parse user agent string to show OS icon
@@ -325,6 +326,14 @@ return (
             <AdminPlanDialog user={u} isRtl={isRtl} onClose={() => setPlanDialogUserId(null)} grantPlan={grantPlan} setTrialEnd={setTrialEnd} />
           ) : null
         })()}
+
+        {/* Scheduled jobs health + pushes by type */}
+        {isAdmin && (
+          <JobsStatusCard
+            isRtl={isRtl}
+            users={users.map(u => ({ id: u.id, name: u.display_name || u.full_name || '', email: u.email ?? null }))}
+          />
+        )}
 
         {/* AI usage meter */}
         <AiUsageCard

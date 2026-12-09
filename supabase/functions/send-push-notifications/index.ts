@@ -8,6 +8,7 @@ import { logPush } from '../_shared/push-log.ts'
 import { getUserLanguages } from '../_shared/lang.ts'
 import { localHour } from '../_shared/time.ts'
 import { isPrefEnabled } from '../_shared/prefs.ts'
+import { runTracked } from '../_shared/job-run.ts'
 
 // Treatment reminders go out from 08:00 local time, never during quiet hours (22:00+)
 const SEND_FROM_HOUR = 8
@@ -19,7 +20,9 @@ const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY')!
 const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY')!
 const CRON_SECRET = Deno.env.get('CRON_SECRET') || ''
 
-serve(async (req) => {
+serve((req) => runTracked('push', req, handle))
+
+async function handle(req: Request): Promise<Response> {
   // Verify the request is from our cron job
   const authHeader = req.headers.get('authorization')
   if (CRON_SECRET && authHeader !== `Bearer ${CRON_SECRET}`) {
@@ -282,7 +285,7 @@ serve(async (req) => {
       headers: { 'Content-Type': 'application/json' },
     })
   }
-})
+}
 
 // ── Trial ending reminder ──────────────────────────────────
 // Users whose trial ends in 2–3 days, not yet reminded, without an active paid plan,
