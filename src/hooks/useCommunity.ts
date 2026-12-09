@@ -86,7 +86,7 @@ export function useCommunityFeed(mode: 'explore' | 'following' = 'explore') {
 
       // Fetch user profiles
       const { data: profiles } = await supabase
-        .from('user_profiles')
+        .from('public_profiles')
         .select('id, display_name, username, avatar_url')
         .in('id', userIds)
 
@@ -289,7 +289,7 @@ export function useComments(postId: string) {
       // Fetch user profiles for comments
       const userIds = [...new Set(data.map(c => c.user_id))]
       const { data: profiles } = await supabase
-        .from('user_profiles')
+        .from('public_profiles')
         .select('id, display_name, username, avatar_url')
         .in('id', userIds)
 

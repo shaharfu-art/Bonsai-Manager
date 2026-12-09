@@ -49,7 +49,7 @@ export function useNotifications() {
       let profilesMap: Record<string, { display_name: string | null; avatar_url: string | null }> = {}
       if (fromUserIds.length > 0) {
         const { data: profiles } = await supabase
-          .from('user_profiles')
+          .from('public_profiles')
           .select('id, display_name, username, avatar_url')
           .in('id', fromUserIds)
 

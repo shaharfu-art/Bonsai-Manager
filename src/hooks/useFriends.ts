@@ -56,7 +56,7 @@ export function useFriends() {
       if (received.length > 0) {
         const fromIds = received.map(r => r.from_user_id)
         const { data: profiles } = await supabase
-          .from('user_profiles')
+          .from('public_profiles')
           .select('id, display_name, username, avatar_url')
           .in('id', fromIds)
 
@@ -258,7 +258,7 @@ export function usePeopleYouMayKnow() {
 
       // 3. Get profiles
       const { data: profiles } = await supabase
-        .from('user_profiles')
+        .from('public_profiles')
         .select('id, display_name, username, avatar_url')
         .in('id', topCandidates)
 

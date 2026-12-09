@@ -136,7 +136,7 @@ const FriendsList: React.FC<{ friends: string[]; isRtl: boolean }> = ({ friends,
 
   useEffect(() => {
     if (friends.length === 0) { setLoadingProfiles(false); return }
-    supabase.from('user_profiles').select('id, display_name, username, avatar_url').in('id', friends)
+    supabase.from('public_profiles').select('id, display_name, username, avatar_url').in('id', friends)
       .then(({ data }) => { setProfiles(data ?? []); setLoadingProfiles(false) })
   }, [friends])
 
@@ -193,15 +193,29 @@ const UserSearch: React.FC<{ isRtl: boolean }> = ({ isRtl }) => {
     setSearching(true)
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(async () => {
-      const searchTerm = query.replace('@', '').toLowerCase()
+      const raw = query.trim()
+      // Strip characters that have meaning in PostgREST filters
+      const searchTerm = raw.replace('@', '').toLowerCase().replace(/[%,()*]/g, '')
 
-      const { data } = await supabase
-        .from('user_profiles')
-        .select('id, username, display_name, avatar_url, email')
-        .or(`username.ilike.%${searchTerm}%,display_name.ilike.%${searchTerm}%,email.ilike.%${searchTerm}%`)
-        .limit(8)
+      // Name / username search on public fields only (no emails are exposed)
+      const byName = searchTerm
+        ? supabase
+            .from('public_profiles')
+            .select('id, username, display_name, avatar_url')
+            .or(`username.ilike.%${searchTerm}%,display_name.ilike.%${searchTerm}%`)
+            .limit(8)
+        : Promise.resolve({ data: [] as Array<{ id: string; username: string | null; display_name: string | null; avatar_url: string | null }> })
+      // Exact email match only (finds a friend by email without revealing anyone's email)
+      const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)
+      const byEmail = looksLikeEmail
+        ? supabase.rpc('find_profile_by_email', { p_email: raw })
+        : Promise.resolve({ data: [] as Array<{ id: string; username: string | null; display_name: string | null; avatar_url: string | null }> })
 
-      setResults(data ?? [])
+      const [nameRes, emailRes] = await Promise.all([byName, byEmail])
+      const merged = [...(emailRes.data ?? []), ...(nameRes.data ?? [])]
+      const unique = merged.filter((p, i) => merged.findIndex(q => q.id === p.id) === i)
+
+      setResults(unique)
       setSearching(false)
     }, 300)
 
@@ -218,7 +232,7 @@ const UserSearch: React.FC<{ isRtl: boolean }> = ({ isRtl }) => {
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder={isRtl ? 'חפש לפי @username או שם...' : 'Search by @username or name...'}
+          placeholder={isRtl ? 'חפש לפי @username, שם או אימייל מלא...' : 'Search by @username, name or full email...'}
           className="w-full border border-gray-300 rounded-xl py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#52b788] pl-9 pr-3"
           dir="ltr"
         />

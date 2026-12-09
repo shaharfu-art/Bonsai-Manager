@@ -36,7 +36,7 @@ export const LikersList: React.FC<LikersListProps> = ({ treeId, isRtl }) => {
 
       const userIds = data.map(l => l.user_id)
       const { data: profiles } = await supabase
-        .from('user_profiles')
+        .from('public_profiles')
         .select('id, display_name, username, avatar_url')
         .in('id', userIds)
 

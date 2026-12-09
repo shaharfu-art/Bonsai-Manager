@@ -43,7 +43,7 @@ const UsernameDialog: React.FC<UsernameDialogProps> = ({ onComplete }) => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(async () => {
       const { data } = await supabase
-        .from('user_profiles')
+        .from('public_profiles')
         .select('id')
         .eq('username', username)
         .maybeSingle()

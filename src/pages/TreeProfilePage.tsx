@@ -840,7 +840,7 @@ const TreeProfileComments: React.FC<{ treeId: string; isRtl: boolean; onCountCha
       .then(async ({ data }) => {
         if (!data || data.length === 0) { setComments([]); setLoading(false); return }
         const userIds = [...new Set(data.map(c => c.user_id))]
-        const { data: profiles } = await supabase.from('user_profiles').select('id, display_name, username, avatar_url').in('id', userIds)
+        const { data: profiles } = await supabase.from('public_profiles').select('id, display_name, username, avatar_url').in('id', userIds)
         setComments(data.map(c => {
           const p = (profiles ?? []).find(pr => pr.id === c.user_id)
           return { ...c, name: p?.display_name ?? p?.username ?? null, avatar: p?.avatar_url ?? null }
