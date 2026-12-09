@@ -757,13 +757,12 @@ const TreeSocialSection: React.FC<{ treeId: string; likesCount: number; isRtl: b
   const handleToggleLike = async () => {
     if (!userId) return
     if (likedByMe) {
+      // likes_count is kept in sync by a DB trigger on tree_likes
       await supabase.from('tree_likes').delete().eq('tree_id', treeId).eq('user_id', userId)
-      await supabase.from('trees').update({ likes_count: Math.max(0, likes - 1) }).eq('id', treeId)
       setLikes(prev => Math.max(0, prev - 1))
       setLikedByMe(false)
     } else {
       await supabase.from('tree_likes').insert({ tree_id: treeId, user_id: userId })
-      await supabase.from('trees').update({ likes_count: likes + 1 }).eq('id', treeId)
       setLikes(prev => prev + 1)
       setLikedByMe(true)
       if (treeOwnerId !== userId) {

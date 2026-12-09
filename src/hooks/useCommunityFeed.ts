@@ -180,13 +180,12 @@ export function useTreeFeed() {
 
     if (tree.liked_by_me) {
       // Unlike
+      // likes_count is kept in sync by a DB trigger on tree_likes
       await supabase.from('tree_likes').delete().eq('tree_id', treeId).eq('user_id', user.id)
-      await supabase.from('trees').update({ likes_count: Math.max(0, tree.likes_count - 1) }).eq('id', treeId)
       setTrees(prev => prev.map(t => t.id === treeId ? { ...t, liked_by_me: false, likes_count: Math.max(0, t.likes_count - 1) } : t))
     } else {
       // Like
       await supabase.from('tree_likes').insert({ tree_id: treeId, user_id: user.id })
-      await supabase.from('trees').update({ likes_count: tree.likes_count + 1 }).eq('id', treeId)
       setTrees(prev => prev.map(t => t.id === treeId ? { ...t, liked_by_me: true, likes_count: t.likes_count + 1 } : t))
 
       // Insert notification (don't notify yourself)
