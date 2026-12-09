@@ -2,7 +2,7 @@
 
 **Last updated: December 2026**
 
-The YUTAKA app ("the app", "the service") is operated by **Shahar Funis** ("we", "us"). This policy explains what information we collect, why, who it is shared with, and how long it is kept.
+The YUTAKA app ("the app", "the service") is operated by **Shahar Funis**, sole proprietor (Osek Patur), Karkom 18, Beit Arye, Israel ("we", "us"). We are the data controller. This policy explains what information we collect, why, who it is shared with, and how long it is kept.
 
 ## 1. Information We Collect
 
@@ -28,7 +28,14 @@ The YUTAKA app ("the app", "the service") is operated by **Shahar Funis** ("we",
 - Sending notifications: care reminders, weather alerts, AI insights and friend activity, according to the preferences you choose.
 - AI recommendations tailored to your trees, the season and the weather where you are.
 - Support and troubleshooting.
-- **Occasional email updates** (for example about new features). You can unsubscribe at any time using the link at the bottom of every email.
+- **Occasional email updates** (for example about new features). You can unsubscribe at any time using the link at the bottom of every email. **We do not send marketing emails to users in the EU, the EEA or the UK.**
+
+### Legal basis (for users in the EU, EEA and UK)
+
+- **Performing the service you asked for** (contract): account, trees, photos, calendar, reminders, community and AI mentor.
+- **Consent:** location (when you allow location access or enter a city) and push notifications (when you allow them). You can withdraw consent at any time in Settings.
+- **Legitimate interests:** security, troubleshooting (including the notification log) and improving the service.
+- **Legal obligation:** keeping records where the law requires it.
 
 ## 3. Who Can See Your Information
 
@@ -56,6 +63,8 @@ Information sent to Google Gemini is processed by Google on our behalf under the
 
 Beyond this, information is disclosed only where required by law, for example under a court order.
 
+**International transfers:** our database is in Ireland. Some providers (for example Vercel and Google) may also process data in the United States or other countries. Such transfers rely on EU adequacy decisions (including for Israel) or on the providers' Standard Contractual Clauses.
+
 ## 5. How Long Information Is Kept
 
 - **Account data and content:** for as long as your account is active, until you delete it.
@@ -76,6 +85,11 @@ Beyond this, information is disclosed only where required by law, for example un
 - **Notification control:** choose in Settings → Notifications which types to receive, or turn them off entirely.
 - **Location:** you can choose not to share a location. Weather alerts will not be sent in that case.
 - **Unsubscribe from emails:** via the link in every email.
+- **Objection and restriction:** object to processing based on legitimate interests, or ask us to restrict processing.
+- **Withdraw consent:** at any time, without affecting processing carried out before the withdrawal.
+- **Complaint:** users in the EU, EEA and UK may lodge a complaint with their local data protection authority. In Israel: the Privacy Protection Authority.
+
+For any request, email shaharfu@gmail.com. We reply within 30 days.
 
 ## 8. Account Deletion
 
@@ -93,7 +107,7 @@ The app stores sign-in details, preferences and temporary data for faster loadin
 
 ## 10. Children
 
-The service is not intended for children under 13, and we do not knowingly collect information from them.
+The service is intended for users aged 16 and over. We do not knowingly collect information from children under 16. If we learn of such an account, we will delete it.
 
 ## 11. Changes to This Policy
 
@@ -101,6 +115,7 @@ We will announce material changes in the app. The date of the last update appear
 
 ## 12. Contact
 
-- **Shahar Funis**
+- **Shahar Funis** (sole proprietor, Osek Patur)
+- Address: Karkom 18, Beit Arye, Israel
 - Email: shaharfu@gmail.com
 - WhatsApp: +972-50-7388838

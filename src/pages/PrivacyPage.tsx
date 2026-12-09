@@ -83,6 +83,19 @@ const MarkdownView: React.FC<{ source: string }> = ({ source }) => {
       continue
     }
 
+    if (trimmed.startsWith('### ')) {
+      blocks.push(<h3 key={i} className="text-sm font-bold text-gray-800 mt-4 mb-1">{renderInline(trimmed.slice(4))}</h3>)
+      i++
+      continue
+    }
+
+    // Any other line starting with '#' (e.g. '####'): render as plain text so the loop always advances
+    if (trimmed.startsWith('#')) {
+      blocks.push(<p key={i} className="text-sm font-semibold text-gray-800 my-2">{renderInline(trimmed.replace(/^#+\s*/, ''))}</p>)
+      i++
+      continue
+    }
+
     if (trimmed.startsWith('- ')) {
       const items: string[] = []
       while (i < lines.length && lines[i].trim().startsWith('- ')) {
