@@ -97,14 +97,20 @@ const JobsStatusCard: React.FC<{ isRtl: boolean; users: UserLabel[] }> = ({ isRt
     return new Date(Date.now() - p.hours * 3600 * 1000).toISOString()
   }, [period])
 
+  // Per job, so a job that runs often can't crowd out the others
   const loadRuns = useCallback(() => {
-    supabase
+    const from = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString()
+    Promise.all(JOBS.map(j => supabase
       .from('job_runs')
       .select('id, job, trigger, status, started_at, duration_ms, push_counts, error')
-      .gte('started_at', new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString())
+      .eq('job', j.job)
+      .gte('started_at', from)
       .order('started_at', { ascending: false })
-      .limit(3000)
-      .then(({ data }) => { setRuns((data ?? []) as Run[]); setLoaded(true) })
+      .limit(200)
+    )).then(results => {
+      setRuns(results.flatMap(r => (r.data ?? []) as Run[]))
+      setLoaded(true)
+    })
   }, [])
 
   useEffect(() => { loadRuns() }, [loadRuns])
